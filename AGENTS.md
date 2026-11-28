@@ -32,8 +32,7 @@ Before writing new code, evaluate options in order and stop at the first match:
 Run before finishing any Go code change:
 
 ```sh
-gofmt -w *.go
-golangci-lint run ./...
-go vet ./...
-go test -race ./...
+./scripts/verify.sh
 ```
+
+`scripts/verify.sh` holds the gate list; `CONTRIBUTING.md` covers the steps.

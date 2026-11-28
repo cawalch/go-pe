@@ -25,13 +25,13 @@ jobs:
         with:
           go-version: ${{ matrix.go }}
           cache: false # No external dependencies or go.sum.
-      - name: Format and vet
-        run: |
-          test -z "$(gofmt -l .)"
-          go vet ./...
-      - run: go test -race -cover ./...
-      - name: Test 32-bit arithmetic
-        run: GOARCH=386 go test ./...
+      - name: Verify
+        run: ./scripts/verify.sh fmt vet test test386
+      # go fix's fixer set and go doc rendering are per release, so these two
+      # gates run on stable only.
+      - name: Modernization and API gates
+        if: matrix.go == 'stable'
+        run: ./scripts/verify.sh fix api
       - name: Bounded fuzz smoke tests
         if: matrix.go == 'stable'
         run: |
@@ -63,8 +63,7 @@ jobs:
           go-version: '1.26.x'
           cache: false
       - name: Compare ordinary export records
-        working-directory: benchmarks/exports
-        run: go test -race ./...
+        run: ./scripts/verify.sh exports_test
 
   platform-test:
     strategy:
@@ -119,8 +118,5 @@ jobs:
           cache: false
       - name: Install pinned golangci-lint
         run: go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
-      - name: Lint root module
-        run: golangci-lint run ./...
-      - name: Lint comparison module
-        working-directory: benchmarks/exports
-        run: golangci-lint run --config ../../.golangci.yml ./...
+      - name: Lint both modules
+        run: ./scripts/verify.sh lint exports_lint
