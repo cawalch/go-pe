@@ -36,37 +36,44 @@ const (
 
 // Machine types in the COFF file header.
 const (
-	MachineUnknown   = 0x0
-	MachineI386      = 0x14c
-	MachineR3000     = 0x162
-	MachineR4000     = 0x166
-	MachineR10000    = 0x168
-	MachineWCEMIPSV2 = 0x169
-	MachineAlpha     = 0x184
-	MachineSH3       = 0x1a2
-	MachineSH3DSP    = 0x1a3
-	MachineSH3E      = 0x1a4
-	MachineSH4       = 0x1a6
-	MachineSH5       = 0x1a8
-	MachineARM       = 0x1c0
-	MachineThumb     = 0x1c2
-	MachineARMNT     = 0x1c4
-	MachineAM33      = 0x1d3
-	MachinePowerPC   = 0x1f0
-	MachinePowerPCFP = 0x1f1
-	MachineIA64      = 0x200
-	MachineMIPS16    = 0x266
-	MachineAlpha64   = 0x284
-	MachineMIPSFPU   = 0x366
-	MachineMIPSFPU16 = 0x466
-	MachineTriCore   = 0x520
-	MachineCEF       = 0xcef
-	MachineEBC       = 0xebc
-	MachineAMD64     = 0x8664
-	MachineM32R      = 0x9041
-	MachineARM64EC   = 0xa641
-	MachineARM64     = 0xaa64
-	MachineCEE       = 0xc0ee
+	MachineUnknown     = 0x0
+	MachineI386        = 0x14c
+	MachineR3000       = 0x162
+	MachineR4000       = 0x166
+	MachineR10000      = 0x168
+	MachineWCEMIPSV2   = 0x169
+	MachineAlpha       = 0x184
+	MachineSH3         = 0x1a2
+	MachineSH3DSP      = 0x1a3
+	MachineSH3E        = 0x1a4
+	MachineSH4         = 0x1a6
+	MachineSH5         = 0x1a8
+	MachineARM         = 0x1c0
+	MachineThumb       = 0x1c2
+	MachineARMNT       = 0x1c4
+	MachineAM33        = 0x1d3
+	MachinePowerPC     = 0x1f0
+	MachinePowerPCFP   = 0x1f1
+	MachineIA64        = 0x200
+	MachineMIPS16      = 0x266
+	MachineAlpha64     = 0x284
+	MachineMIPSFPU     = 0x366
+	MachineMIPSFPU16   = 0x466
+	MachineTriCore     = 0x520
+	MachineCHPEX86     = 0x3a64
+	MachineRISCV32     = 0x5032
+	MachineRISCV64     = 0x5064
+	MachineRISCV128    = 0x5128
+	MachineLOONGARCH32 = 0x6232
+	MachineLOONGARCH64 = 0x6264
+	MachineCEF         = 0xcef
+	MachineEBC         = 0xebc
+	MachineAMD64       = 0x8664
+	MachineM32R        = 0x9041
+	MachineARM64EC     = 0xa641
+	MachineARM64X      = 0xa64e
+	MachineARM64       = 0xaa64
+	MachineCEE         = 0xc0ee
 )
 
 // Optional header DLL characteristics (IMAGE_DLLCHARACTERISTICS_*).
@@ -82,6 +89,18 @@ const (
 	DllCharacteristicsWDMDriver           = 0x2000
 	DllCharacteristicsGuardCF             = 0x4000
 	DllCharacteristicsTerminalServerAware = 0x8000
+)
+
+// Extended DLL characteristics (IMAGE_DLLCHARACTERISTICS_EX_*). These bits live
+// in the Load Config DllCharacteristicsEx field, not in
+// OptionalHeader.DllCharacteristics. 0x10 and 0x20 are reserved.
+const (
+	DllCharacteristicsExCetCompat                            = 0x01
+	DllCharacteristicsExCetCompatStrictMode                  = 0x02
+	DllCharacteristicsExCetSetContextIPValidationRelaxedMode = 0x04
+	DllCharacteristicsExCetDynamicAPIsAllowInProc            = 0x08
+	DllCharacteristicsExForwardCFICompat                     = 0x40
+	DllCharacteristicsExHotpatchCompatible                   = 0x80
 )
 
 // Subsystems.

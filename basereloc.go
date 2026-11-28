@@ -13,14 +13,27 @@ const (
 	MaxBaseRelocBytes   = 16 << 20
 )
 
-// Base relocation types (IMAGE_REL_BASED_*).
+// Base relocation types (IMAGE_REL_BASED_*). A type occupies 4 bits whose
+// meaning is qualified by the machine type, so one value can name several
+// relocations. Aliased values keep one name per architecture and stay equal by
+// value; value 6 is reserved and must be zero.
 const (
 	RelocBasedAbsolute uint16 = 0
 	RelocBasedHigh     uint16 = 1
 	RelocBasedLow      uint16 = 2
 	RelocBasedHighLow  uint16 = 3
 	RelocBasedHighAdj  uint16 = 4
-	RelocBasedDir64    uint16 = 10
+
+	RelocBasedMIPSJmpAddr       uint16 = 5 // MIPS jump target
+	RelocBasedARMMov32          uint16 = 5 // ARM/Thumb MOVW-MOVT pair
+	RelocBasedRISCVHigh20       uint16 = 5 // RISC-V high 20 bits
+	RelocBasedThumbMov32        uint16 = 7 // Thumb MOVW-MOVT pair
+	RelocBasedRISCVLow12I       uint16 = 7 // RISC-V I-type low 12 bits
+	RelocBasedRISCVLow12S       uint16 = 8 // RISC-V S-type low 12 bits
+	RelocBasedLoongArch32MarkLA uint16 = 8 // LoongArch32 two-instruction address
+	RelocBasedLoongArch64MarkLA uint16 = 8 // LoongArch64 four-instruction address
+	RelocBasedMIPSJmpAddr16     uint16 = 9 // MIPS16 jump target
+	RelocBasedDir64             uint16 = 10
 )
 
 var (
