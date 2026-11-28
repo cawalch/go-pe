@@ -47,6 +47,31 @@ func ExampleFile_Imports() {
 	// dll=lib0.dll symbols=2
 }
 
+func ExampleFile_VersionInfo() {
+	payload := testfixture.StandardVersionPayload(1)
+	image := testfixture.Resources(true, &testfixture.ResourceNodeSpec{
+		Entries: []testfixture.ResourceEntrySpec{{
+			ID: pe.RTVersion,
+			Subdir: &testfixture.ResourceNodeSpec{Entries: []testfixture.ResourceEntrySpec{
+				{ID: 1, Subdir: &testfixture.ResourceNodeSpec{Entries: []testfixture.ResourceEntrySpec{
+					{ID: 1033, Leaf: &testfixture.ResourceLeafSpec{Payload: payload}},
+				}}},
+			}},
+		}},
+	})
+	f, err := pe.New(image)
+	if err != nil {
+		log.Fatal(err)
+	}
+	vi, err := f.VersionInfo(image)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Printf("fixed-info=%t tables=%d\n", vi.HasFixedInfo, len(vi.StringTables))
+	// Output:
+	// fixed-info=true tables=1
+}
+
 func ExampleFile_ComputeCheckSum() {
 	data := testfixture.Minimal(true, 1)
 	f, err := pe.New(data)

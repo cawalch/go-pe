@@ -3,6 +3,8 @@ package pe_test
 import (
 	"bytes"
 	"encoding/binary"
+	"errors"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -219,6 +221,126 @@ func TestParseVersionInfoEndToEndAndOrder(t *testing.T) {
 		if err != nil || len(vi2.StringTables) != 3 {
 			t.Fatalf("re-parse unpadded = (%+v, %v)", vi2, err)
 		}
+	}
+}
+
+func TestFileVersionInfo(t *testing.T) {
+	versionPayload := func(product string) []byte {
+		return testfixture.BuildVersionNode(testfixture.VersionNodeSpec{
+			Key:  "VS_VERSION_INFO",
+			Type: 1,
+			Children: []testfixture.VersionNodeSpec{{
+				Key:  "StringFileInfo",
+				Type: 1,
+				Children: []testfixture.VersionNodeSpec{{
+					Key:  "040904B0",
+					Type: 1,
+					Children: []testfixture.VersionNodeSpec{
+						{Key: "ProductName", Type: 1, TextValue: product, HasTextValue: true},
+					},
+				}},
+			}},
+		})
+	}
+	versionTree := func(payload []byte) *testfixture.ResourceNodeSpec {
+		return &testfixture.ResourceNodeSpec{Entries: []testfixture.ResourceEntrySpec{
+			{ID: 1, Subdir: &testfixture.ResourceNodeSpec{Entries: []testfixture.ResourceEntrySpec{
+				{ID: 1033, Leaf: &testfixture.ResourceLeafSpec{Payload: payload}},
+			}}},
+		}}
+	}
+
+	first, second := versionPayload("First"), versionPayload("Second")
+	root := &testfixture.ResourceNodeSpec{Entries: []testfixture.ResourceEntrySpec{
+		{ID: pe.RTManifest, Leaf: &testfixture.ResourceLeafSpec{Payload: []byte("<manifest/>")}},
+		{ID: pe.RTVersion, Subdir: versionTree(first)},
+		{ID: pe.RTVersion, Subdir: versionTree(second)},
+	}}
+
+	for _, is64 := range []bool{false, true} {
+		image := testfixture.Resources(is64, root)
+		f, err := pe.New(image)
+		if err != nil {
+			t.Fatalf("New(%t): %v", is64, err)
+		}
+		vi, err := f.VersionInfo(image)
+		if err != nil || vi == nil || len(vi.StringTables) != 1 ||
+			len(vi.StringTables[0].Entries) != 1 || vi.StringTables[0].Entries[0].Value != "First" {
+			t.Fatalf("VersionInfo(%t) = (%+v, %v), want the first RT_VERSION leaf", is64, vi, err)
+		}
+
+		// Equivalence with the manual three-call path over the known record order.
+		dir, err := f.Resources(image)
+		if err != nil || len(dir.Records) != 3 {
+			t.Fatalf("Resources(%t): (%+v, %v)", is64, dir, err)
+		}
+		raw, err := f.ResourcePayload(image, dir.Records[1])
+		if err != nil {
+			t.Fatalf("ResourcePayload(%t): %v", is64, err)
+		}
+		manual, err := pe.ParseVersionInfo(raw)
+		if err != nil {
+			t.Fatalf("ParseVersionInfo(%t): %v", is64, err)
+		}
+		if !reflect.DeepEqual(vi, manual) {
+			t.Fatalf("VersionInfo(%t) = %+v, want manual path result %+v", is64, vi, manual)
+		}
+	}
+
+	// A truncated first RT_VERSION leaf returns the payload error verbatim.
+	truncated := testfixture.Resources(true, &testfixture.ResourceNodeSpec{Entries: []testfixture.ResourceEntrySpec{
+		{ID: pe.RTVersion, Subdir: &testfixture.ResourceNodeSpec{Entries: []testfixture.ResourceEntrySpec{
+			{ID: 1, Subdir: &testfixture.ResourceNodeSpec{Entries: []testfixture.ResourceEntrySpec{
+				{ID: 1033, Leaf: &testfixture.ResourceLeafSpec{
+					Payload:       first,
+					HasCustomSize: true,
+					CustomSize:    uint32(len(first)) + 4096,
+				}},
+			}}}},
+		}}},
+	})
+	f, err := pe.New(truncated)
+	if err != nil {
+		t.Fatalf("New(truncated): %v", err)
+	}
+	dir, err := f.Resources(truncated)
+	if err != nil || len(dir.Records) != 1 {
+		t.Fatalf("Resources(truncated): (%+v, %v)", dir, err)
+	}
+	_, wantErr := f.ResourcePayload(truncated, dir.Records[0])
+	if vi, err := f.VersionInfo(truncated); err == nil || vi != nil ||
+		!errors.Is(err, pe.ErrOutOfBounds) || err.Error() != wantErr.Error() {
+		t.Fatalf("VersionInfo(truncated) error = %v, want manual payload error %v", err, wantErr)
+	}
+
+	// An absent resource directory, no RT_VERSION leaf, and a named "16" entry
+	// all return (nil, nil) like the other directory readers.
+	noLeaf := testfixture.Resources(false, &testfixture.ResourceNodeSpec{Entries: []testfixture.ResourceEntrySpec{
+		{ID: pe.RTManifest, Leaf: &testfixture.ResourceLeafSpec{Payload: []byte("<manifest/>")}},
+	}})
+	namedLeaf := testfixture.Resources(false, &testfixture.ResourceNodeSpec{Entries: []testfixture.ResourceEntrySpec{
+		{Named: true, Name: "16", Leaf: &testfixture.ResourceLeafSpec{Payload: first}},
+	}})
+	for _, tc := range []struct {
+		name  string
+		image []byte
+	}{
+		{"no-leaf", noLeaf},
+		{"named-leaf", namedLeaf},
+		{"no-directory", testfixture.Minimal(true, 1)},
+	} {
+		f, err := pe.New(tc.image)
+		if err != nil {
+			t.Fatalf("New(%s): %v", tc.name, err)
+		}
+		if vi, err := f.VersionInfo(tc.image); vi != nil || err != nil {
+			t.Fatalf("VersionInfo(%s) = (%+v, %v), want (nil, nil)", tc.name, vi, err)
+		}
+	}
+
+	// A resource error must not collapse to the missing-resource result.
+	if vi, err := (*pe.File)(nil).VersionInfo(nil); vi != nil || !errors.Is(err, pe.ErrInvalidHeader) {
+		t.Fatalf("nil.VersionInfo = (%+v, %v), want (nil, ErrInvalidHeader)", vi, err)
 	}
 }
 

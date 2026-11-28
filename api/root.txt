@@ -115,6 +115,29 @@ const (
 	MaxResourcePayloadBytes = 16 << 20
 )
 const (
+	RTCursor        = 1
+	RTBitmap        = 2
+	RTIcon          = 3
+	RTMenu          = 4
+	RTDialog        = 5
+	RTString        = 6
+	RTFontDir       = 7
+	RTFont          = 8
+	RTAccelerator   = 9
+	RTRCData        = 10
+	RTMessageTable  = 11
+	RTGroupCursor   = 12
+	RTGroupIcon     = 14
+	RTVersion       = 16
+	RTDialogInclude = 17
+	RTPlugPlay      = 19
+	RTVxd           = 20
+	RTAniCursor     = 21
+	RTAniIcon       = 22
+	RTHtml          = 23
+	RTManifest      = 24
+)
+const (
 	RichMarker uint32 = 0x68636952
 	DanSMarker uint32 = 0x536e6144
 )
@@ -394,6 +417,7 @@ var ErrUnsupportedDigestAlgorithm = errors.New("unsupported authenticode digest 
 func CertificateSerialBytes(cert *x509.Certificate) ([]byte, error)
 func DelayAwareImphash(imports []ImportLibrary, delayImports []DelayImportLibrary) (string, bool)
 func Imphash(libraries []ImportLibrary) (string, bool)
+func IsPE(data []byte) bool
 func ShannonEntropy(data []byte) float64
 type AuthenticodeAttribute struct {
 	Type   asn1.ObjectIdentifier
@@ -718,6 +742,7 @@ func (f *File) TLS(data []byte) (*TLSDirectory, error)
 func (f *File) VerifyAuthenticode(data []byte, opts AuthenticodeVerifyOptions) (AuthenticodeVerification, error)
 func (f *File) VerifyAuthenticodeSignatures(data []byte, sigs []AuthenticodeSignature, opts AuthenticodeVerifyOptions) (AuthenticodeVerification, error)
 func (f *File) VerifyCheckSum(data []byte) (bool, error)
+func (f *File) VersionInfo(data []byte) (*VersionInfo, error)
 type FileHeader struct {
 	Machine              uint16
 	NumberOfSections     uint16
