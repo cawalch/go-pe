@@ -1,7 +1,6 @@
 package pe
 
 import (
-	"cmp"
 	"crypto"
 	"crypto/md5"  // #nosec G501 -- Authenticode image digests require legacy MD5 support.
 	"crypto/sha1" // #nosec G505 -- Authenticode image digests require legacy SHA-1 support.
@@ -30,10 +29,8 @@ type AuthenticodeDigestRange struct {
 	Length int64
 }
 
-type authenticodeSpan struct {
-	start uint64
-	end   uint64
-}
+// authenticodeSpan reuses the shared [layoutSpan] range type.
+type authenticodeSpan = layoutSpan
 
 type authenticodeDigestPlan struct {
 	fileSize     uint64
@@ -222,12 +219,7 @@ func validateDigestSections(sections []Section, sizeOfHeaders, fileSize uint64) 
 	}
 
 	active := spans[:count]
-	slices.SortFunc(active, func(a, b authenticodeSpan) int {
-		if c := cmp.Compare(a.start, b.start); c != 0 {
-			return c
-		}
-		return cmp.Compare(a.end, b.end)
-	})
+	slices.SortFunc(active, compareSpans)
 	for i := 1; i < len(active); i++ {
 		if active[i].start < active[i-1].end {
 			return fmt.Errorf("%w: section range [%#x, %#x) overlaps prior section [%#x, %#x)", ErrInvalidHeader, active[i].start, active[i].end, active[i-1].start, active[i-1].end)
