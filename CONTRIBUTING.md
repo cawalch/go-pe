@@ -54,10 +54,14 @@ Before review, run every target. CI runs this same discovery loop
 so the target list can't drift from the tree:
 
 ```sh
-set -o pipefail # A failing go test -list must fail, not drop targets.
-targets=$(go list ./... | while read -r pkg; do
-  go test -run '^$' -list '^Fuzz' "$pkg" | awk -v pkg="$pkg" '/^Fuzz/{print pkg " " $1}'
-done | sort -u)
+pkgs=$(go list ./...) || exit 1
+raw=""
+while read -r pkg; do
+  out=$(go test -run '^$' -list '^Fuzz' "$pkg") || { echo "$out" >&2; exit 1; }
+  found=$(printf '%s\n' "$out" | awk -v pkg="$pkg" '/^Fuzz/{print pkg " " $1}')
+  [ -n "$found" ] && raw="${raw}${found}"$'\n'
+done <<< "$pkgs"
+targets=$(printf '%s' "$raw" | sort -u)
 while read -r pkg target; do
   go test -run '^$' -fuzz "^${target}$" -fuzztime=30s -parallel=2 -count=1 "$pkg"
 done <<< "$targets"
