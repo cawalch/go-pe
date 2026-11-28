@@ -5,6 +5,7 @@ linters:
     - errcheck
     - errorlint
     - exhaustive
+    - godoclint
     - govet
     - ineffassign
     - intrange
