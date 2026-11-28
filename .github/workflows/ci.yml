@@ -35,20 +35,16 @@ jobs:
       - name: Bounded fuzz smoke tests
         if: matrix.go == 'stable'
         run: |
-          go test -run '^$' -fuzz '^FuzzNew$' -fuzztime=15s -parallel=2
-          go test -run '^$' -fuzz '^FuzzSafeReader$' -fuzztime=15s -parallel=2
-          go test -run '^$' -fuzz '^FuzzImports$' -fuzztime=15s -parallel=2
-          go test -run '^$' -fuzz '^FuzzCountImportThunks$' -fuzztime=15s -parallel=2
-          go test -run '^$' -fuzz '^FuzzDelayImports$' -fuzztime=15s -parallel=2
-          go test -run '^$' -fuzz '^FuzzExports$' -fuzztime=15s -parallel=2
-          go test -run '^$' -fuzz '^FuzzCertificates$' -fuzztime=15s -parallel=2
-          go test -run '^$' -fuzz '^FuzzResources$' -fuzztime=15s -parallel=2
-          go test -run '^$' -fuzz '^FuzzRichHeader$' -fuzztime=15s -parallel=2
-          go test -run '^$' -fuzz '^FuzzDebug$' -fuzztime=15s -parallel=2
-          go test -run '^$' -fuzz '^FuzzVersionInfo$' -fuzztime=15s -parallel=2
-          go test -run '^$' -fuzz '^FuzzAuthenticode$' -fuzztime=15s -parallel=2
-          go test -run '^$' -fuzz '^FuzzAuthenticodeDigest$' -fuzztime=15s -parallel=2
-          go test -run '^$' -fuzz '^FuzzAuthenticodeVerify$' -fuzztime=15s -parallel=2
+          # -list keeps every package's fuzz targets in CI; -fuzz needs one package.
+          targets=$(go list ./... | while read -r pkg; do
+            go test -run '^$' -list '^Fuzz' "$pkg" | awk -v pkg="$pkg" '/^Fuzz/{print pkg " " $1}'
+          done | sort -u)
+          test -n "$targets" || { echo "no fuzz targets discovered"; exit 1; }
+          echo "discovered $(echo "$targets" | wc -l | tr -d ' ') fuzz targets"
+          while read -r pkg target; do
+            echo "fuzzing ${target} in ${pkg}"
+            go test -run '^$' -fuzz "^${target}$" -fuzztime=10s -parallel=2 -count=1 "$pkg"
+          done <<< "$targets"
   export-comparison:
     runs-on: ubuntu-latest
     timeout-minutes: 10
