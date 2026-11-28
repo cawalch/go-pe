@@ -94,6 +94,11 @@ func (f *File) LoadConfig(data []byte) (*LoadConfigDirectory, error) {
 	if err != nil || !ok {
 		return nil, err
 	}
+	return f.parseLoadConfig(dir, data, nil)
+}
+
+// parseLoadConfig reads dir through spanFn when set, otherwise through data.
+func (f *File) parseLoadConfig(dir DataDirectory, data []byte, spanFn func(uint32) ([]byte, error)) (*LoadConfigDirectory, error) {
 	if dir.Size < 64 {
 		return nil, fmt.Errorf("%w: load config directory size %d smaller than 64", ErrInvalidLoadConfig, dir.Size)
 	}
@@ -101,7 +106,7 @@ func (f *File) LoadConfig(data []byte) (*LoadConfigDirectory, error) {
 		return nil, fmt.Errorf("%w: load config directory size %d exceeds %d", ErrLoadConfigLimit, dir.Size, MaxLoadConfigBytes)
 	}
 
-	span, err := f.rvaSpan(data, dir.VirtualAddress)
+	span, err := rvaSpanOr(f, data, spanFn, dir.VirtualAddress)
 	if err != nil {
 		return nil, fmt.Errorf("load config directory: %w", err)
 	}

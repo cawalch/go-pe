@@ -178,6 +178,23 @@ func (f *File) Debug(data []byte) ([]DebugEntry, error) {
 	if err != nil || !ok {
 		return nil, err
 	}
+	return f.parseDebug(dir, debugParser{file: f, data: data})
+}
+
+// debugParser reads debug directory and payload bytes through spanFn (and
+// readAt for raw file-offset payloads) when set, otherwise through data.
+type debugParser struct {
+	file   *File
+	data   []byte
+	spanFn func(uint32) ([]byte, error)
+	readAt func(off int64, n int) ([]byte, error)
+}
+
+func (p *debugParser) span(rva uint32) ([]byte, error) {
+	return rvaSpanOr(p.file, p.data, p.spanFn, rva)
+}
+
+func (f *File) parseDebug(dir DataDirectory, p debugParser) ([]DebugEntry, error) {
 	if dir.Size%debugDirectoryEntrySize != 0 {
 		return nil, fmt.Errorf("%w: misaligned directory size %d", ErrInvalidDebug, dir.Size)
 	}
@@ -186,7 +203,7 @@ func (f *File) Debug(data []byte) ([]DebugEntry, error) {
 		return nil, ErrDebugLimit
 	}
 
-	span, err := f.rvaSpan(data, dir.VirtualAddress)
+	span, err := p.span(dir.VirtualAddress)
 	if err != nil {
 		return nil, fmt.Errorf("debug directory table: %w", err)
 	}
@@ -225,7 +242,7 @@ func (f *File) Debug(data []byte) ([]DebugEntry, error) {
 			}
 			remainingPayload -= int(entry.SizeOfData)
 
-			payload, err := f.debugPayload(data, i, entry, kind)
+			payload, err := p.payload(i, entry, kind)
 			if err != nil {
 				return nil, err
 			}
@@ -245,9 +262,9 @@ func (f *File) Debug(data []byte) ([]DebugEntry, error) {
 	return entries, nil
 }
 
-// debugPayload resolves entry's SizeOfData payload bytes using the shared
-// pointer policy; kind names the payload in error text.
-func (f *File) debugPayload(data []byte, index uint32, entry DebugEntry, kind string) ([]byte, error) {
+// payload resolves entry's SizeOfData payload bytes using the shared pointer
+// policy; kind names the payload in error text.
+func (p *debugParser) payload(index uint32, entry DebugEntry, kind string) ([]byte, error) {
 	if entry.PointerToRawData == 0 && entry.AddressOfRawData == 0 {
 		return nil, fmt.Errorf("debug entry %d: %w: missing %s payload location", index, ErrInvalidDebug, kind)
 	}
@@ -259,14 +276,14 @@ func (f *File) debugPayload(data []byte, index uint32, entry DebugEntry, kind st
 
 	if entry.PointerToRawData != 0 {
 		if entry.AddressOfRawData != 0 {
-			mappedOff, ok := f.RVAToOffset(entry.AddressOfRawData)
+			mappedOff, ok := p.file.RVAToOffset(entry.AddressOfRawData)
 			if !ok || mappedOff != entry.PointerToRawData {
 				return nil, fmt.Errorf(
 					"debug entry %d: %w: conflicting file offset %#x and RVA %#x",
 					index, ErrInvalidDebug, entry.PointerToRawData, entry.AddressOfRawData,
 				)
 			}
-			span, err := f.rvaSpan(data, entry.AddressOfRawData)
+			span, err := p.span(entry.AddressOfRawData)
 			if err != nil {
 				return nil, fmt.Errorf("debug entry %d: %w", index, err)
 			}
@@ -276,18 +293,25 @@ func (f *File) debugPayload(data []byte, index uint32, entry DebugEntry, kind st
 			return span[:entry.SizeOfData], nil
 		}
 
-		fileEnd := min(f.fileSize, int64(len(data)))
 		if int64(entry.PointerToRawData) > math.MaxInt64-int64(entry.SizeOfData) {
 			return nil, fmt.Errorf("debug entry %d: %w", index, ErrIntegerOverflow)
 		}
+		if p.readAt != nil {
+			payload, err := p.readAt(int64(entry.PointerToRawData), int(entry.SizeOfData))
+			if err != nil {
+				return nil, fmt.Errorf("debug entry %d: %w", index, err)
+			}
+			return payload, nil
+		}
+		fileEnd := min(p.file.fileSize, int64(len(p.data)))
 		end := int64(entry.PointerToRawData) + int64(entry.SizeOfData)
 		if end > fileEnd {
 			return nil, fmt.Errorf("debug entry %d: %w", index, ErrOutOfBounds)
 		}
-		return data[entry.PointerToRawData:end], nil
+		return p.data[entry.PointerToRawData:end], nil
 	}
 
-	span, err := f.rvaSpan(data, entry.AddressOfRawData)
+	span, err := p.span(entry.AddressOfRawData)
 	if err != nil {
 		return nil, fmt.Errorf("debug entry %d: %w", index, err)
 	}

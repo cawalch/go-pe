@@ -29,9 +29,9 @@ is the latest release, and the API can change before v1.0.0. See the [release gu
 The library doesn't parse external PDB symbol files or resolve bound import
 addresses. It doesn't support standalone Common Object File Format (COFF)
 objects, ROM images, loaded-memory images, or memory-mapped input. For large
-files, use `NewFromReaderAt`, `File.ImportsFromReaderAt`,
-`File.ExportsFromReaderAt`, and `File.CertificatesFromReaderAt` to read bounded
-headers and directories from an `io.ReaderAt` without loading the entire image.
+files, use `NewFromReaderAt` and the `*FromReaderAt` methods (imports, exports,
+certificates, load config, debug, TLS, and resources) to read bounded headers
+and directories from an `io.ReaderAt` without loading the entire image.
 
 ## Install the library
 

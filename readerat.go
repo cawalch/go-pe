@@ -252,15 +252,7 @@ func (f *File) ImportsFromReaderAt(r io.ReaderAt) ([]ImportLibrary, error) {
 	if err != nil || !ok {
 		return nil, err
 	}
-	cache := readerAtSpanCache{
-		file: f,
-		budget: readerAtBudget{
-			r:        r,
-			size:     f.fileSize,
-			maxReads: MaxReaderAtReads,
-			maxBytes: MaxReaderAtDirectoryBytes,
-		},
-	}
+	cache := f.directorySpanCache(r)
 	return f.parseImports(dir, importParser{
 		file:        f,
 		spanFn:      cache.span,
@@ -289,19 +281,87 @@ func (f *File) ExportsFromReaderAt(r io.ReaderAt) (*ExportDirectory, error) {
 	if dir.Size < 40 {
 		return nil, fmt.Errorf("%w: incomplete directory", ErrInvalidExport)
 	}
-	cache := readerAtSpanCache{
-		file: f,
-		budget: readerAtBudget{
-			r:        r,
-			size:     f.fileSize,
-			maxReads: MaxReaderAtReads,
-			maxBytes: MaxReaderAtDirectoryBytes,
-		},
-	}
+	cache := f.directorySpanCache(r)
 	return f.parseExports(dir, exportParser{
 		file:        f,
 		spanFn:      cache.span,
 		stringBytes: MaxExportStringBytes,
+	})
+}
+
+// LoadConfigFromReaderAt reads the load configuration directory from r using
+// f's headers, without requiring the full image in memory. It enforces the same
+// load config limits and error semantics as [File.LoadConfig] while bounding
+// I/O with [MaxReaderAtReads] and [MaxReaderAtDirectoryBytes].
+//
+// Results own their data and retain no reference to r.
+func (f *File) LoadConfigFromReaderAt(r io.ReaderAt) (*LoadConfigDirectory, error) {
+	if r == nil {
+		return nil, fmt.Errorf("%w: nil ReaderAt", ErrInvalidHeader)
+	}
+	dir, ok, err := f.dataDirectory(DataDirectoryLoadConfig, ErrInvalidLoadConfig)
+	if err != nil || !ok {
+		return nil, err
+	}
+	return f.parseLoadConfig(dir, nil, f.directorySpanCache(r).span)
+}
+
+// DebugFromReaderAt reads the standard debug directory and its CodeView and
+// extended DLL characteristics payloads from r using f's headers, without
+// requiring the full image in memory. It enforces the same debug limits and
+// error semantics as [File.Debug] while bounding I/O with [MaxReaderAtReads]
+// and [MaxReaderAtDirectoryBytes].
+//
+// Results own their strings and slices and retain no reference to r.
+func (f *File) DebugFromReaderAt(r io.ReaderAt) ([]DebugEntry, error) {
+	if r == nil {
+		return nil, fmt.Errorf("%w: nil ReaderAt", ErrInvalidHeader)
+	}
+	dir, ok, err := f.dataDirectory(DataDirectoryDebug, ErrInvalidDebug)
+	if err != nil || !ok {
+		return nil, err
+	}
+	cache := f.directorySpanCache(r)
+	return f.parseDebug(dir, debugParser{file: f, spanFn: cache.span, readAt: cache.readOffset})
+}
+
+// TLSFromReaderAt reads the Thread Local Storage directory and its callback
+// table from r using f's headers, without requiring the full image in memory.
+// It enforces the same TLS limits and error semantics as [File.TLS] while
+// bounding I/O with [MaxReaderAtReads] and [MaxReaderAtDirectoryBytes].
+//
+// Results own their strings and slices and retain no reference to r.
+func (f *File) TLSFromReaderAt(r io.ReaderAt) (*TLSDirectory, error) {
+	if r == nil {
+		return nil, fmt.Errorf("%w: nil ReaderAt", ErrInvalidHeader)
+	}
+	dir, ok, err := f.dataDirectory(DataDirectoryTLS, ErrInvalidTLS)
+	if err != nil || !ok {
+		return nil, err
+	}
+	return f.parseTLS(dir, nil, f.directorySpanCache(r).span)
+}
+
+// ResourcesFromReaderAt walks the resource directory tree from r using f's
+// headers, without requiring the full image in memory. It enforces the same
+// resource limits and error semantics as [File.Resources] while bounding I/O
+// with [MaxReaderAtReads] and [MaxReaderAtDirectoryBytes]. Leaf payloads stay
+// caller-driven; [File.ResourcePayload] still takes bytes.
+//
+// Results own their strings and slices and retain no reference to r.
+func (f *File) ResourcesFromReaderAt(r io.ReaderAt) (*ResourceDirectory, error) {
+	if r == nil {
+		return nil, fmt.Errorf("%w: nil ReaderAt", ErrInvalidHeader)
+	}
+	dir, ok, err := f.dataDirectory(DataDirectoryResource, ErrInvalidResource)
+	if err != nil || !ok {
+		return nil, err
+	}
+	return parseResourceTree(resourceParser{
+		file:    f,
+		spanFn:  f.directorySpanCache(r).span,
+		rootRVA: dir.VirtualAddress,
+		dirSize: dir.Size,
 	})
 }
 
@@ -328,6 +388,29 @@ func (f *File) CertificatesFromReaderAt(r io.ReaderAt) ([]CertificateRecord, err
 		return nil, err
 	}
 	return parseCertificateRecords(dirBytes, dirStart)
+}
+
+// rvaSpanOr selects spanFn when set, otherwise [File.rvaSpan] over data, so a
+// parser's []byte and ReaderAt forms share one body.
+func rvaSpanOr(f *File, data []byte, spanFn func(uint32) ([]byte, error), rva uint32) ([]byte, error) {
+	if spanFn != nil {
+		return spanFn(rva)
+	}
+	return f.rvaSpan(data, rva)
+}
+
+// directorySpanCache returns a call-local span cache with the shared directory
+// I/O budget.
+func (f *File) directorySpanCache(r io.ReaderAt) *readerAtSpanCache {
+	return &readerAtSpanCache{
+		file: f,
+		budget: readerAtBudget{
+			r:        r,
+			size:     f.fileSize,
+			maxReads: MaxReaderAtReads,
+			maxBytes: MaxReaderAtDirectoryBytes,
+		},
+	}
 }
 
 type cachedSpan struct {
@@ -376,6 +459,16 @@ func (c *readerAtSpanCache) span(rva uint32) ([]byte, error) {
 
 	avail := min(limit, readEnd-offset)
 	return buf[offset-readStart : offset-readStart+avail], nil
+}
+
+// readOffset reads n bytes at file offset off under the same budget as span,
+// for metadata addressed by raw file offset instead of RVA.
+func (c *readerAtSpanCache) readOffset(off int64, n int) ([]byte, error) {
+	buf := make([]byte, n)
+	if err := c.budget.readExact(buf, off); err != nil {
+		return nil, err
+	}
+	return buf, nil
 }
 
 func (c *readerAtSpanCache) enclosingRange(rva uint32, offset, limit, fileEnd int64) (int64, int64) {

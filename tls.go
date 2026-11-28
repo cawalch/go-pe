@@ -39,7 +39,12 @@ func (f *File) TLS(data []byte) (*TLSDirectory, error) {
 	if err != nil || !ok {
 		return nil, err
 	}
+	return f.parseTLS(dir, data, nil)
+}
 
+// parseTLS reads dir and its callback table through spanFn when set, otherwise
+// through data.
+func (f *File) parseTLS(dir DataDirectory, data []byte, spanFn func(uint32) ([]byte, error)) (*TLSDirectory, error) {
 	is64 := f.Is64Bit()
 	minSize := uint32(24)
 	ptrSize := uint32(4)
@@ -51,7 +56,7 @@ func (f *File) TLS(data []byte) (*TLSDirectory, error) {
 		return nil, fmt.Errorf("%w: TLS directory size %d smaller than %d", ErrInvalidTLS, dir.Size, minSize)
 	}
 
-	span, err := f.rvaSpan(data, dir.VirtualAddress)
+	span, err := rvaSpanOr(f, data, spanFn, dir.VirtualAddress)
 	if err != nil {
 		return nil, fmt.Errorf("TLS directory: %w", err)
 	}
@@ -85,7 +90,7 @@ func (f *File) TLS(data []byte) (*TLSDirectory, error) {
 		return nil, fmt.Errorf("%w: AddressOfCallBacks %#x: %w", ErrInvalidTLS, out.AddressOfCallBacks, err)
 	}
 
-	cbSpan, err := f.rvaSpan(data, cbTableRVA)
+	cbSpan, err := rvaSpanOr(f, data, spanFn, cbTableRVA)
 	if err != nil {
 		return nil, fmt.Errorf("TLS callback table: %w", err)
 	}
