@@ -24,6 +24,10 @@ type layoutSpan struct {
 	end   uint64
 }
 
+func compareSpans(a, b layoutSpan) int {
+	return cmp.Or(cmp.Compare(a.start, b.start), cmp.Compare(a.end, b.end))
+}
+
 // LayoutAnomalies inspects f's headers and section table without mutating f
 // and reports structural anomalies (unaligned e_lfanew, sections overlapping
 // PE headers, overlapping raw section ranges, and overlapping virtual section
@@ -81,12 +85,7 @@ func hasSpanOverlap(spans []layoutSpan) bool {
 	if len(spans) < 2 {
 		return false
 	}
-	slices.SortFunc(spans, func(a, b layoutSpan) int {
-		if c := cmp.Compare(a.start, b.start); c != 0 {
-			return c
-		}
-		return cmp.Compare(a.end, b.end)
-	})
+	slices.SortFunc(spans, compareSpans)
 	for i := 1; i < len(spans); i++ {
 		if spans[i].start < spans[i-1].end {
 			return true
