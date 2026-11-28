@@ -33,6 +33,11 @@ const (
 	MaxASN1Elements = 65536
 )
 const (
+	MaxBoundImportDescriptors = 1024
+	MaxBoundImportForwarders = 65536
+	MaxBoundImportNameBytes = 4096
+)
+const (
 	CertificateRevision1_0 uint16 = 0x0100
 	CertificateRevision2_0 uint16 = 0x0200
 	CertificateTypeX509 uint16 = 0x0001
@@ -352,6 +357,10 @@ var (
 	ErrBaseRelocLimit = errors.New("base relocation parser limit exceeded")
 )
 var (
+	ErrInvalidBoundImport = errors.New("invalid bound import metadata")
+	ErrBoundImportLimit = errors.New("bound import parser limit exceeded")
+)
+var (
 	ErrInvalidCertificate = errors.New("invalid certificate metadata")
 	ErrCertificateLimit = errors.New("certificate parser limit exceeded")
 )
@@ -574,6 +583,15 @@ type BaseRelocDirectory struct {
 	TotalEntries  int
 	ActiveEntries int
 }
+type BoundImportDescriptor struct {
+	TimeDateStamp uint32
+	DLL           string
+	Forwarders    []BoundImportForwarderRef
+}
+type BoundImportForwarderRef struct {
+	TimeDateStamp uint32
+	DLL           string
+}
 type CLRHeader struct {
 	CB                      uint32
 	MajorRuntimeVersion     uint16
@@ -704,6 +722,7 @@ func (f *File) AuthenticodeDigestRanges(data []byte) ([]AuthenticodeDigestRange,
 func (f *File) AuthenticodeDigests(data []byte, algs ...crypto.Hash) ([][]byte, error)
 func (f *File) AuthenticodeSignatures(data []byte) ([]AuthenticodeSignature, error)
 func (f *File) BaseRelocs(data []byte) (*BaseRelocDirectory, error)
+func (f *File) BoundImports(data []byte) ([]BoundImportDescriptor, error)
 func (f *File) CLR(data []byte) (*CLRHeader, error)
 func (f *File) CertificatePayload(data []byte, record CertificateRecord) ([]byte, error)
 func (f *File) Certificates(data []byte) ([]CertificateRecord, error)
