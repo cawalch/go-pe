@@ -52,8 +52,8 @@ go test -run '^$' -fuzz '^FuzzDetect$' -fuzztime=30s -parallel=2 ./detect
 ```
 
 Before review, run every target with the discovery script, which lists each
-package and target pair and stops when it finds none or when a target doesn't
-run:
+package and target pair and fails when the module lists no targets or when a
+target doesn't run:
 
 ```sh
 ./.github/scripts/fuzz-smoke.sh 30s
