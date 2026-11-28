@@ -1,97 +1,16 @@
-package pe // import "github.com/cawalch/go-pe"
-
-Package pe reads Portable Executable (PE) image headers, sections, imports,
-exports, and attribute certificate records. It supports the PE32 and PE32+
-formats and uses only the Go standard library.
-
-Use New to parse a byte slice, Open to read a file, NewWithLength
-to parse a leading stream prefix with a known total stream length,
-or NewFromReaderAt (with File.ImportsFromReaderAt, File.ExportsFromReaderAt,
-and File.CertificatesFromReaderAt) to read bounded headers and directories
-from an io.ReaderAt without loading large files into memory. These functions
-return a metadata snapshot that retains no reference to the input. They require
-complete headers but don't validate section bodies or data directory contents;
-inspect File.FileSize, File.DeclaredExtent, and File.InputTruncated to
-check whether the input covers all declared extents, File.OverlayOffset
-and File.Overlay to inspect trailing bytes beyond the declared extent,
-File.LayoutAnomalies and File.HasOverlappingSections to detect header or
-section overlaps, and File.ComputeCheckSum and File.VerifyCheckSum to compute
-or verify the 16-bit PE header checksum. To read standard imports, pass the
-original bytes to File.Imports. It returns owned records (including derived
-IAT slot RVAs when valid) and bounds parsing work with descriptor, symbol,
-and name limits. Use File.DelayImports to read delayed import descriptors,
-DLLs, symbols, and IAT slot RVAs with the same bounded decoding semantics.
-Call File.Imphash, Imphash, File.DelayAwareImphash, or DelayAwareImphash to
-compute the standard or delay-aware MD5 import hash, which returns ErrNoImports
-or false rather than md5("") when no symbols exist. Use File.LoadConfig
-to read load configuration metadata (SafeSEH, SecurityCookie, GuardCF,
-CHPE) and File.BaseRelocs to read base relocation blocks. Use File.Exports to
-read export metadata, address slots, aliases, and forwarders under separate
-table and string limits. Use File.Certificates and File.CertificatePayload
-to enumerate bounded WIN_CERTIFICATE records and copy raw certificate
-payloads. Use File.AuthenticodeSignatures and ParseAuthenticodeSignatures
-to decode bounded PKCS#7 SignedData signer, certificate, attribute,
-nested-signature, and timestamp metadata without verifying signatures
-or trust chains. Use File.AuthenticodeDigest, File.AuthenticodeDigests,
-and File.AuthenticodeDigestRanges to inspect excluded ranges and compute
-checked Authenticode PE image digests. Use File.VerifyAuthenticode
-and File.VerifyAuthenticodeSignatures check image-digest agreement,
-trailing certificate padding (AuthenticodeVerifyOptions.StrictPadding),
-CMS signed attributes and signatures, PKCS#9/RFC 3161 timestamps, embedded or
-caller-supplied CRLs (AuthenticodeVerifyOptions.CRLs), and optional explicit
-trust roots offline without ambient OS trust or network lookups. None of these
-methods cache results. Use File.Resources and File.ResourcePayload to read
-resource directory headers, leaf paths, and explicit resource payloads under
-depth, graph, and size bounds. Use ParseVersionInfo to decode VS_VERSION_INFO
-fixed file information, ordered StringFileInfo tables, VarFileInfo translations,
-and unrecognized child blocks from a resource payload without flattening keys.
-Use File.RichHeader to locate and decode Rich headers between the DOS header
-and PE signature with explicit XOR keys, raw/clear byte spans, (@comp.id, count)
-entries, checksum status, and RichHeader.MD5. Use File.TLS to read TLS directory
-callback addresses, File.CLR to read .NET CLR headers and CLI metadata streams,
-and File.Exceptions to read PE32+ RUNTIME_FUNCTION records. Use ShannonEntropy,
-File.SectionEntropy, and File.OverlayEntropy for zero-allocation entropy
-measurement, and package detect for higher-level heuristic anomaly checks.
-Use File.Debug to read bounded IMAGE_DEBUG_DIRECTORY entries in file order and
-decode CodeView RSDS/NB10 records (GUID/signature, age, and raw PDB path bytes)
-while retaining non-CodeView entries as metadata.
-
-File.RVAToOffset and File.OffsetToRVA convert between relative virtual addresses
-and offsets within the original input. These methods don't emulate the Windows
-loader.
-
-CONSTANTS
-
 const (
-	// MaxNestedSignatures limits nesting depth of Microsoft nested signature
-	// attributes (OID 1.3.6.1.4.1.311.2.4.1).
 	MaxNestedSignatures = 16
-	// MaxAuthenticodeSignatures limits total decoded SignedData signature
-	// layers across all security records and nested signatures.
 	MaxAuthenticodeSignatures = 64
-	// MaxAuthenticodeSigners limits cumulative SignerInfo entries decoded across
-	// a signature parse call.
 	MaxAuthenticodeSigners = 64
-	// MaxAuthenticodeCertificates limits cumulative X.509 certificates parsed
-	// across a signature parse call.
 	MaxAuthenticodeCertificates = 256
-	// MaxAuthenticodeCRLs limits cumulative X.509 CRLs parsed across a
-	// signature parse call.
 	MaxAuthenticodeCRLs = 256
-	// MaxAuthenticodeAttributes limits attributes in a single SignerInfo's
-	// authenticated or unauthenticated attribute set.
 	MaxAuthenticodeAttributes = 256
 )
-    Parser limits bounding Authenticode CMS/BER decoding work and allocations.
-    They are resource limits, not Windows Authenticode limits.
-
 const (
 	MaxBaseRelocBlocks  = 65536
 	MaxBaseRelocEntries = 1 << 20
 	MaxBaseRelocBytes   = 16 << 20
 )
-    Parser limits bounding base relocation decoding.
-
 const (
 	RelocBasedAbsolute uint16 = 0
 	RelocBasedHigh     uint16 = 1
@@ -100,53 +19,27 @@ const (
 	RelocBasedHighAdj  uint16 = 4
 	RelocBasedDir64    uint16 = 10
 )
-    Base relocation types (IMAGE_REL_BASED_*).
-
 const (
-	// MaxASN1Depth limits constructed BER/DER nesting depth.
 	MaxASN1Depth = 256
-	// MaxASN1Elements limits the total number of ASN.1 TLV elements visited.
 	MaxASN1Elements = 65536
 )
-    ASN.1 / BER parser bounds enforced during Authenticode decoding.
-
 const (
-	// CertificateRevision1_0 identifies the legacy WIN_CERT_REVISION_1_0 format.
 	CertificateRevision1_0 uint16 = 0x0100
-	// CertificateRevision2_0 identifies the WIN_CERT_REVISION_2_0 format.
 	CertificateRevision2_0 uint16 = 0x0200
-
-	// CertificateTypeX509 identifies an X.509 certificate (WIN_CERT_TYPE_X509).
 	CertificateTypeX509 uint16 = 0x0001
-	// CertificateTypePKCS7SignedData identifies a PKCS#7 SignedData structure
-	// (WIN_CERT_TYPE_PKCS_SIGNED_DATA).
 	CertificateTypePKCS7SignedData uint16 = 0x0002
-	// CertificateTypeReserved1 is the reserved WIN_CERT_TYPE_RESERVED_1 value.
 	CertificateTypeReserved1 uint16 = 0x0003
-	// CertificateTypeTSStackSigned identifies a Terminal Server protocol stack
-	// certificate (WIN_CERT_TYPE_TS_STACK_SIGNED).
 	CertificateTypeTSStackSigned uint16 = 0x0004
 )
-    Attribute certificate revisions and types defined by the PE/COFF
-    WIN_CERTIFICATE format.
-
 const (
-	// MaxCertificateRecords limits the number of WIN_CERTIFICATE entries.
 	MaxCertificateRecords = 1024
-	// MaxCertificateBytes limits the total byte size of the security directory
-	// and individual extracted payloads.
 	MaxCertificateBytes = 4 << 20
 )
-    Parser limits bound attribute certificate enumeration and payload reads.
-    They are resource limits, not Windows loader requirements.
-
 const (
 	CLRFlagILOnly           uint32 = 0x00000001
 	CLRFlagStrongNameSigned uint32 = 0x00000008
 	CLRFlagNativeEntryPoint uint32 = 0x00000010
 )
-    .NET IMAGE_COR20_HEADER flags used for IL-only / mixed-mode classification.
-
 const (
 	DebugTypeUnknown              uint32 = 0
 	DebugTypeCOFF                 uint32 = 1
@@ -168,152 +61,68 @@ const (
 	DebugTypeSPGO                 uint32 = 18
 	DebugTypeExDLLCharacteristics uint32 = 20
 )
-    Debug directory entry types defined by the Microsoft PE/COFF format
-    (IMAGE_DEBUG_TYPE_*).
-
 const (
-	// CodeViewSignatureRSDS identifies a PDB 7.0 CodeView record ("RSDS").
 	CodeViewSignatureRSDS uint32 = 0x53445352
-	// CodeViewSignatureNB10 identifies a PDB 2.0 CodeView record ("NB10").
 	CodeViewSignatureNB10 uint32 = 0x3031424e
 )
-    CodeView record signatures decoded by File.Debug.
-
 const (
-	// MaxDebugEntries limits the number of IMAGE_DEBUG_DIRECTORY descriptors.
 	MaxDebugEntries = 256
-	// MaxDebugPayloadBytes limits any single decoded CodeView payload.
 	MaxDebugPayloadBytes = 64 << 10
-	// MaxCodeViewPathBytes limits each CodeView PDB path byte length,
-	// including its NUL terminator when present.
 	MaxCodeViewPathBytes = 4096
-	// MaxDebugTotalBytes limits cumulative CodeView payload bytes read across
-	// all entries in a single [File.Debug] call.
 	MaxDebugTotalBytes = 1 << 20
 )
-    Parser limits bound debug directory entry counts and CodeView payload reads.
-    They are resource limits, not Windows loader requirements.
-
 const (
-	// MaxDelayImportLibraries limits the number of delayed import descriptors.
 	MaxDelayImportLibraries = 1024
-	// MaxDelayImportSymbols limits the total symbol count across all delayed
-	// import libraries.
 	MaxDelayImportSymbols = 65536
-	// MaxDelayImportNameBytes limits each delayed DLL or symbol name, including
-	// its NUL terminator.
 	MaxDelayImportNameBytes = 4096
-	// MaxDelayImportStringBytes limits total delayed name bytes, including
-	// terminators and repeated references.
 	MaxDelayImportStringBytes = 1 << 20
 )
-    Parser limits bound delayed import descriptors, symbols, and strings.
-    They are resource limits, not Windows loader requirements.
-
 const (
-	// MaxExportSymbols limits export address table entries, including unused slots.
 	MaxExportSymbols = 65536
-	// MaxExportNames limits entries in the export name pointer and ordinal tables.
 	MaxExportNames = 65536
-	// MaxExportNameBytes limits each DLL name, symbol name, or forwarder, including its NUL.
 	MaxExportNameBytes = 4096
-	// MaxExportStringBytes limits total string bytes, including NULs and repeated references.
 	MaxExportStringBytes = 1 << 20
 )
 const (
-	// MaxImportLibraries limits the number of import descriptors.
 	MaxImportLibraries = 1024
-	// MaxImportSymbols limits the total symbol count across all libraries.
 	MaxImportSymbols = 65536
-	// MaxImportNameBytes limits each name, including its NUL terminator.
 	MaxImportNameBytes = 4096
-	// MaxImportStringBytes limits total name bytes, including terminators.
 	MaxImportStringBytes = 1 << 20
 )
-    Parser limits bound work and output even when many entries refer to the same
-    bytes. They are resource limits, not Windows loader requirements.
-
 const (
-	// MaxReaderAtHeaderBytes limits the combined optional header and section
-	// table bytes read by [NewFromReaderAt].
 	MaxReaderAtHeaderBytes = 1 << 20
-	// MaxReaderAtReads limits total ReadAt calls per [NewFromReaderAt] call,
-	// bounding short-read and sparse COFF string-table amplification.
 	MaxReaderAtReads = 1024
-	// MaxReaderAtBytes limits total bytes read per [NewFromReaderAt] call.
 	MaxReaderAtBytes = 2 << 20
-	// MaxReaderAtDirectoryBytes limits total bytes read per directory
-	// ReaderAt call (such as [File.ImportsFromReaderAt]).
 	MaxReaderAtDirectoryBytes = 16 << 20
 )
-    Parser limits bounding NewFromReaderAt I/O operations and allocations.
-    They are resource limits, not Windows loader requirements.
-
 const (
-	// MaxResourceDepth limits directory recursion depth and maximum resource
-	// path component length.
 	MaxResourceDepth = 16
-	// MaxResourceNodes limits total visited directory tables during traversal,
-	// including repeated visits across shared subtrees.
 	MaxResourceNodes = 8192
-	// MaxResourceEntries limits total directory entries read across all visited
-	// directory tables.
 	MaxResourceEntries = 32768
-	// MaxResourceRecords limits total leaf resource records returned.
 	MaxResourceRecords = 16384
-	// MaxResourceNameUnits limits the UTF-16 code unit length of one named
-	// resource component.
 	MaxResourceNameUnits = 2048
-	// MaxResourceStringUnits limits total UTF-16 code units decoded across all
-	// visited named entries, including repeated visits in shared subtrees.
 	MaxResourceStringUnits = 1 << 17
-	// MaxResourceOutputBytes limits the cumulative logical byte size of returned
-	// leaf records, path components, and component names.
 	MaxResourceOutputBytes = 4 << 20
-	// MaxResourcePayloadBytes limits the byte size of one extracted payload in
-	// [File.ResourcePayload].
 	MaxResourcePayloadBytes = 16 << 20
 )
-    Parser limits bound resource directory traversal, decoding, and payload
-    reads. They are resource limits, not Windows loader requirements.
-
 const (
-	// RichMarker is the unmasked "Rich" signature (0x68636952) ending the
-	// Rich header body, followed immediately by the 4-byte XOR key.
 	RichMarker uint32 = 0x68636952
-	// DanSMarker is the unmasked "DanS" signature (0x536e6144) starting the
-	// Rich header body.
 	DanSMarker uint32 = 0x536e6144
 )
-    Rich header signatures found between the 64-byte DOS header and e_lfanew.
-
 const (
-	// MaxRichStubBytes limits the byte span [64, e_lfanew) scanned between the
-	// DOS header and PE signature when locating Rich markers.
 	MaxRichStubBytes = 1 << 20
-	// MaxRichHeaderBytes limits the byte length [DanS, Rich) accepted for one
-	// decoded Rich header body.
 	MaxRichHeaderBytes = 64 << 10
-	// MaxRichEntries limits the maximum number of 8-byte (@comp.id, count)
-	// entries decoded from one Rich header.
 	MaxRichEntries = 4096
 )
-    Parser limits bounding DOS-stub scans and Rich header decoding work.
-    They are resource limits, not Windows loader requirements.
-
 const (
-	DOSMagic = 0x5A4D     // "MZ"
-	PEMagic  = 0x00004550 // "PE\0\0"
+	DOSMagic = 0x5A4D
+	PEMagic  = 0x00004550
 )
-    DOS and PE signatures.
-
 const (
-	OptionalHeaderMagicPE32  = 0x10b // 32-bit executable
-	OptionalHeaderMagicPE32P = 0x20b // 64-bit executable (PE32+)
-	OptionalHeaderMagicROM   = 0x107 // ROM image
+	OptionalHeaderMagicPE32  = 0x10b
+	OptionalHeaderMagicPE32P = 0x20b
+	OptionalHeaderMagicROM   = 0x107
 )
-    Optional header magic numbers.
-
 const (
 	DataDirectoryExport       = 0
 	DataDirectoryImport       = 1
@@ -333,8 +142,6 @@ const (
 	DataDirectoryReserved     = 15
 	NumberOfDataDirectories   = 16
 )
-    Data directory indices.
-
 const (
 	MachineUnknown   = 0x0
 	MachineI386      = 0x14c
@@ -368,8 +175,6 @@ const (
 	MachineARM64     = 0xaa64
 	MachineCEE       = 0xc0ee
 )
-    Machine types in the COFF file header.
-
 const (
 	DllCharacteristicsHighEntropyVA       = 0x0020
 	DllCharacteristicsDynamicBase         = 0x0040
@@ -383,8 +188,6 @@ const (
 	DllCharacteristicsGuardCF             = 0x4000
 	DllCharacteristicsTerminalServerAware = 0x8000
 )
-    Optional header DLL characteristics (IMAGE_DLLCHARACTERISTICS_*).
-
 const (
 	SubsystemUnknown                = 0
 	SubsystemNative                 = 1
@@ -401,8 +204,6 @@ const (
 	SubsystemXBOX                   = 14
 	SubsystemWindowsBootApplication = 16
 )
-    Subsystems.
-
 const (
 	CharacteristicsRelocsStripped       = 0x0001
 	CharacteristicsExecutableImage      = 0x0002
@@ -420,8 +221,6 @@ const (
 	CharacteristicsUpSystemOnly         = 0x4000
 	CharacteristicsBytesReversedHi      = 0x8000
 )
-    COFF file header characteristics.
-
 const (
 	SectionTypeNoPad            = 0x00000008
 	SectionCntCode              = 0x00000020
@@ -458,101 +257,33 @@ const (
 	SectionMemRead              = 0x40000000
 	SectionMemWrite             = 0x80000000
 )
-    Section characteristics.
-
 const (
-	// VersionFixedInfoSignature is the magic dwSignature value (0xFEEF04BD)
-	// required when VS_FIXEDFILEINFO is present in a VS_VERSIONINFO record.
 	VersionFixedInfoSignature uint32 = 0xFEEF04BD
-
-	// VersionValueBinary indicates binary data in a version record (wType == 0).
-	// Its wValueLength field specifies a byte count.
 	VersionValueBinary uint16 = 0
-
-	// VersionValueText indicates UTF-16LE text data in a version record (wType == 1).
-	// Its wValueLength field specifies a count of 16-bit UTF-16 code units.
 	VersionValueText uint16 = 1
 )
-    Version-information record constants from the Windows VS_VERSIONINFO layout.
-
 const (
-	// MaxVersionPayloadBytes limits the input payload byte size accepted by
-	// [ParseVersionInfo].
 	MaxVersionPayloadBytes = MaxResourcePayloadBytes
-	// MaxVersionNodes limits total VS_VERSIONINFO tree nodes visited across the
-	// root, containers, tables, string entries, var entries, and unknown blocks.
 	MaxVersionNodes = 4096
-	// MaxVersionTables limits total StringTable blocks decoded across all
-	// StringFileInfo containers.
 	MaxVersionTables = 256
-	// MaxVersionStrings limits total String entries decoded across all StringTables.
 	MaxVersionStrings = 4096
-	// MaxVersionTranslations limits cumulative (LanguageID, CodePage) pairs
-	// decoded from Var "Translation" records.
 	MaxVersionTranslations = 1024
-	// MaxVersionNameUnits limits the UTF-16 code unit length of one node key (szKey).
 	MaxVersionNameUnits = 2048
-	// MaxVersionValueUnits limits the UTF-16 code unit length of one text value.
 	MaxVersionValueUnits = 32768
-	// MaxVersionOutputBytes limits cumulative decoded strings, binary values,
-	// and entry overhead retained in a [VersionInfo].
 	MaxVersionOutputBytes = 4 << 20
 )
-    Parser limits bounding VS_VERSIONINFO decoding work and allocations.
-    They are resource limits, not Windows loader requirements.
-
 const DelayImportAttrRVA uint32 = 1
-    DelayImportAttrRVA is the documented IMAGE_DELAYLOAD_DESCRIPTOR
-    AllAttributes bit indicating that descriptor fields hold RVAs rather than
-    legacy 32-bit virtual addresses.
-
 const MaxAuthenticodeDigestBytes = 256 << 20
-    MaxAuthenticodeDigestBytes limits the maximum PE image size
-    accepted by File.AuthenticodeDigest, File.AuthenticodeDigests, and
-    File.AuthenticodeDigestRanges.
-
 const MaxAuthenticodeVerifyOps = 512
-    MaxAuthenticodeVerifyOps bounds cumulative signature and certificate-chain
-    verification work performed by a single verification call when
-    AuthenticodeVerifyOptions.MaxVerifyOps is zero.
-
 const MaxCheckSumBytes = MaxAuthenticodeDigestBytes
-    MaxCheckSumBytes limits the maximum PE image size accepted by
-    File.ComputeCheckSum and File.VerifyCheckSum.
-
 const MaxExceptionEntries = 65536
-    MaxExceptionEntries limits the number of RUNTIME_FUNCTION entries decoded by
-    File.Exceptions.
-
 const MaxLoadConfigBytes = 4096
-    MaxLoadConfigBytes limits the maximum IMAGE_LOAD_CONFIG_DIRECTORY size
-    accepted by File.LoadConfig.
-
 const MaxOverlayBytes = MaxAuthenticodeDigestBytes
-    MaxOverlayBytes limits the maximum trailing overlay slice copied by
-    File.Overlay.
-
 const MaxSectionNameBytes = 256
-    MaxSectionNameBytes limits COFF long-name reads, including the NUL
-    terminator.
-
 const MaxSections = 256
-    MaxSections limits the number of sections the parser accepts. The limit
-    bounds parsing work and allocations; it doesn't describe a Windows loader
-    requirement.
-
 const MaxTLSCallbacks = 1024
-    MaxTLSCallbacks limits the number of TLS callback pointers read by File.TLS.
-
-
-VARIABLES
-
 var (
-	// ErrInvalidAuthenticode indicates malformed or inconsistent CMS, ASN.1,
-	// or Authenticode metadata.
 	ErrInvalidAuthenticode = errors.New("invalid authenticode metadata")
-	// ErrAuthenticodeLimit indicates that Authenticode decoding exceeded a
-	// parser resource limit.
 	ErrAuthenticodeLimit = errors.New("authenticode parser limit exceeded")
 )
 var (
@@ -563,201 +294,102 @@ var (
 	OIDCountersignature      = asn1.ObjectIdentifier{1, 2, 840, 113549, 1, 9, 6}
 	OIDTSTInfo               = asn1.ObjectIdentifier{1, 2, 840, 113549, 1, 9, 16, 1, 4}
 	OIDRFC3161TimeStampToken = asn1.ObjectIdentifier{1, 2, 840, 113549, 1, 9, 16, 2, 14}
-
 	OIDSpcIndirectDataContent = asn1.ObjectIdentifier{1, 3, 6, 1, 4, 1, 311, 2, 1, 4}
 	OIDSpcSpOpusInfo          = asn1.ObjectIdentifier{1, 3, 6, 1, 4, 1, 311, 2, 1, 12}
 	OIDSpcPEImageData         = asn1.ObjectIdentifier{1, 3, 6, 1, 4, 1, 311, 2, 1, 15}
 	OIDNestedSignature        = asn1.ObjectIdentifier{1, 3, 6, 1, 4, 1, 311, 2, 4, 1}
 	OIDAuthenticodeTimestamp  = asn1.ObjectIdentifier{1, 3, 6, 1, 4, 1, 311, 3, 3, 1}
 )
-    Standard CMS, PKCS#9, RFC 3161, and Authenticode OIDs.
-
 var (
-	// ErrInvalidBaseReloc indicates malformed or misaligned base relocation metadata.
 	ErrInvalidBaseReloc = errors.New("invalid base relocation metadata")
-	// ErrBaseRelocLimit indicates that base relocation parsing exceeded a limit.
 	ErrBaseRelocLimit = errors.New("base relocation parser limit exceeded")
 )
 var (
-	// ErrInvalidCertificate indicates inconsistent or malformed security
-	// directory or WIN_CERTIFICATE metadata.
 	ErrInvalidCertificate = errors.New("invalid certificate metadata")
-	// ErrCertificateLimit indicates that certificate parsing exceeded a
-	// resource limit.
 	ErrCertificateLimit = errors.New("certificate parser limit exceeded")
 )
 var (
-	// ErrInvalidCLR indicates malformed or inconsistent .NET CLR header or metadata.
 	ErrInvalidCLR = errors.New("invalid CLR metadata")
-	// ErrCLRLimit indicates that CLR metadata parsing exceeded a parser limit.
 	ErrCLRLimit = errors.New("CLR parser limit exceeded")
 )
 var (
-	// ErrInvalidDebug indicates malformed, truncated, misaligned, or
-	// conflicting debug directory or CodeView metadata.
 	ErrInvalidDebug = errors.New("invalid debug directory metadata")
-	// ErrDebugLimit indicates that debug directory parsing exceeded a resource
-	// limit.
 	ErrDebugLimit = errors.New("debug directory parser limit exceeded")
 )
 var (
-	// ErrInvalidDelayImport indicates malformed, truncated, or unsupported
-	// delayed import metadata.
 	ErrInvalidDelayImport = errors.New("invalid delayed import metadata")
-	// ErrDelayImportLimit indicates that delayed import parsing exceeded a
-	// resource limit.
 	ErrDelayImportLimit = errors.New("delayed import parser limit exceeded")
 )
 var (
-	// ErrInvalidException indicates malformed or misaligned exception directory metadata.
 	ErrInvalidException = errors.New("invalid exception directory metadata")
-	// ErrExceptionLimit indicates that exception directory parsing exceeded [MaxExceptionEntries].
 	ErrExceptionLimit = errors.New("exception directory parser limit exceeded")
 )
 var (
-	// ErrInvalidExport indicates inconsistent export metadata.
 	ErrInvalidExport = errors.New("invalid export metadata")
-	// ErrExportLimit indicates that export parsing exceeded a resource limit.
 	ErrExportLimit = errors.New("export parser limit exceeded")
 )
 var (
-	// ErrNotPE indicates a missing DOS or PE signature.
 	ErrNotPE = errors.New("not a valid PE binary")
-	// ErrShortDOS indicates fewer than 64 bytes are available for the DOS header.
 	ErrShortDOS = errors.New("file too short for DOS header")
-	// ErrInvalidMagic indicates a missing PE signature at e_lfanew.
 	ErrInvalidMagic = errors.New("invalid PE signature")
-	// ErrInvalidHeader indicates an unsupported or inconsistent header layout.
 	ErrInvalidHeader = errors.New("invalid PE header")
 )
 var (
-	// ErrInvalidImport indicates inconsistent or unsupported import metadata.
 	ErrInvalidImport = errors.New("invalid import metadata")
-	// ErrImportLimit indicates that import parsing exceeded a resource limit.
 	ErrImportLimit = errors.New("import parser limit exceeded")
 )
 var (
-	// ErrInvalidLoadConfig indicates malformed or truncated LoadConfig metadata.
 	ErrInvalidLoadConfig = errors.New("invalid load config metadata")
-	// ErrLoadConfigLimit indicates that LoadConfig parsing exceeded [MaxLoadConfigBytes].
 	ErrLoadConfigLimit = errors.New("load config parser limit exceeded")
 )
 var (
-	// ErrOutOfBounds indicates an attempt to read past the end of the buffer.
 	ErrOutOfBounds = errors.New("read out of bounds")
-	// ErrIntegerOverflow indicates an invalid offset or length causing arithmetic overflow.
 	ErrIntegerOverflow = errors.New("integer overflow in offset arithmetic")
-	// ErrUnterminatedString indicates no NUL within the bounded string read.
 	ErrUnterminatedString = errors.New("unterminated string")
 )
 var (
-	// ErrInvalidResource indicates malformed, cyclic, or out-of-directory
-	// resource metadata.
 	ErrInvalidResource = errors.New("invalid resource metadata")
-	// ErrResourceLimit indicates that resource parsing or payload extraction
-	// exceeded a parser limit.
 	ErrResourceLimit = errors.New("resource parser limit exceeded")
 )
 var (
-	// ErrInvalidRichHeader indicates malformed, truncated, misaligned, or
-	// inconsistent Rich header metadata.
 	ErrInvalidRichHeader = errors.New("invalid rich header metadata")
-	// ErrRichHeaderLimit indicates that Rich header scanning or decoding
-	// exceeded a parser limit.
 	ErrRichHeaderLimit = errors.New("rich header parser limit exceeded")
 )
 var (
-	// ErrInvalidTLS indicates malformed or inconsistent TLS directory metadata.
 	ErrInvalidTLS = errors.New("invalid TLS directory metadata")
-	// ErrTLSLimit indicates that TLS callback parsing exceeded [MaxTLSCallbacks].
 	ErrTLSLimit = errors.New("TLS directory parser limit exceeded")
 )
 var (
-	// ErrInvalidVersionInfo indicates malformed, truncated, misaligned, or
-	// inconsistent VS_VERSIONINFO metadata.
 	ErrInvalidVersionInfo = errors.New("invalid version info metadata")
-	// ErrVersionInfoLimit indicates that version-info decoding exceeded a parser
-	// limit.
 	ErrVersionInfoLimit = errors.New("version info parser limit exceeded")
 )
 var ErrNoImports = errors.New("image has no standard imports")
-    ErrNoImports indicates that a PE image has no standard import entries to
-    hash in File.Imphash.
-
 var ErrReaderAtLimit = errors.New("reader-at budget exceeded")
-    ErrReaderAtLimit indicates that NewFromReaderAt exceeded a read-count or
-    byte budget.
-
 var ErrSectionLimit = errors.New("section count exceeds parser limit")
-    ErrSectionLimit indicates that the declared section count exceeds
-    MaxSections.
-
 var ErrUnsupportedDigestAlgorithm = errors.New("unsupported authenticode digest algorithm")
-    ErrUnsupportedDigestAlgorithm indicates that an Authenticode digest caller
-    requested a hash algorithm not supported for PE image hashing.
-
-
-FUNCTIONS
-
 func CertificateSerialBytes(cert *x509.Certificate) ([]byte, error)
-    CertificateSerialBytes extracts the unmodified ASN.1 INTEGER content octets
-    for cert's serialNumber from its TBSCertificate DER bytes.
-
 func DelayAwareImphash(imports []ImportLibrary, delayImports []DelayImportLibrary) (string, bool)
-    DelayAwareImphash computes an MD5 import hash combining standard imports and
-    delayed imports in order. Returns ("", false) when both slices contain zero
-    symbols.
-
 func Imphash(libraries []ImportLibrary) (string, bool)
-    Imphash computes the lowercase hexadecimal MD5 import hash of parsed
-    standard imports using libyara-compatible DLL extension stripping (".dll",
-    ".ocx", ".sys"), frozen ordinal alias tables for ws2_32.dll, wsock32.dll,
-    and oleaut32.dll, and comma-joined lowercase "dll.symbol" entries.
-
-    If libraries contains zero imported symbols, Imphash returns ("",
-    false) instead of hashing the empty sequence so import-less binaries (such
-    as managed assemblies or resource-only stubs) do not silently collapse to
-    md5("").
-
 func ShannonEntropy(data []byte) float64
-    ShannonEntropy computes the Shannon entropy of data in bits per byte ([0.0,
-    8.0]) without heap allocations. Returns 0 for an empty slice.
-
-
-TYPES
-
 type AuthenticodeAttribute struct {
 	Type   asn1.ObjectIdentifier
 	Values [][]byte
 	Raw    []byte
 }
-    AuthenticodeAttribute preserves a raw CMS signed or unsigned attribute entry
-    in file order, including duplicate or unrecognized OIDs.
-
 type AuthenticodeCMSVerification struct {
 	Status             AuthenticodeVerificationStatus
 	DigestAlgorithm    crypto.Hash
 	SignatureAlgorithm x509.SignatureAlgorithm
 	Reason             string
 }
-    AuthenticodeCMSVerification reports offline cryptographic verification of
-    CMS authenticated attributes and the asymmetric signer signature.
-
 type AuthenticodeCheck struct {
 	Status AuthenticodeVerificationStatus
 	Reason string
 }
-    AuthenticodeCheck records the outcome of a single focused verification
-    assertion along with an optional diagnostic reason.
-
 type AuthenticodeDigestRange struct {
 	Offset int64
 	Length int64
 }
-    AuthenticodeDigestRange identifies a half-open byte range [Offset,
-    Offset+Length) within a PE image that contributes to its Authenticode image
-    digest.
-
 type AuthenticodeDigestVerification struct {
 	Status       AuthenticodeVerificationStatus
 	Algorithm    crypto.Hash
@@ -766,25 +398,16 @@ type AuthenticodeDigestVerification struct {
 	Computed     []byte
 	Reason       string
 }
-    AuthenticodeDigestVerification reports whether the PE image Authenticode
-    digest matches SpcIndirectDataContent.MessageDigest.
-
 type AuthenticodeIndirectData struct {
 	DataTypeOID     asn1.ObjectIdentifier
 	DigestAlgorithm pkix.AlgorithmIdentifier
 	Digest          []byte
 	RawContent      []byte
 }
-    AuthenticodeIndirectData holds the parsed SpcIndirectDataContent payload
-    when ContentType equals OIDSpcIndirectDataContent.
-
 type AuthenticodeOpusInfo struct {
 	ProgramName string
 	MoreInfoURL string
 }
-    AuthenticodeOpusInfo holds the program name and info URL from
-    OIDSpcSpOpusInfo, when present in authenticated attributes.
-
 type AuthenticodeSignature struct {
 	RecordOffset         uint32
 	NestedDepth          int
@@ -797,23 +420,8 @@ type AuthenticodeSignature struct {
 	Certificates         []*x509.Certificate
 	CRLs                 []*x509.RevocationList
 	Signers              []AuthenticodeSigner
-
-	// Has unexported fields.
 }
-    AuthenticodeSignature describes one decoded PKCS#7 / CMS SignedData layer
-    from a WIN_CERTIFICATE entry or a nested signature attribute.
-
-    Parsing metadata doesn't verify cryptographic signatures, message digests,
-    or certificate trust chains.
-
 func ParseAuthenticodeSignatures(rawPKCS7 []byte) ([]AuthenticodeSignature, error)
-    ParseAuthenticodeSignatures decodes bounded PKCS#7 SignedData metadata from
-    a single raw bCertificate DER/BER payload.
-
-    All returned slices and certificates are owned copies; callers may modify
-    or clear rawPKCS7 after this call returns. Parsing metadata doesn't verify
-    signatures or trust chains.
-
 type AuthenticodeSignatureVerification struct {
 	SignatureIndex int
 	RecordOffset   uint32
@@ -822,10 +430,6 @@ type AuthenticodeSignatureVerification struct {
 	Padding        AuthenticodeCheck
 	Signers        []AuthenticodeSignerVerification
 }
-    AuthenticodeSignatureVerification reports separated image-digest,
-    CMS signature, validity-time, timestamp, and trust-chain claims for one
-    AuthenticodeSignature.
-
 type AuthenticodeSigner struct {
 	Version                    int
 	IssuerRaw                  []byte
@@ -844,9 +448,6 @@ type AuthenticodeSigner struct {
 	UnauthenticatedAttributes  []AuthenticodeAttribute
 	Timestamps                 []AuthenticodeTimestamp
 }
-    AuthenticodeSigner describes one CMS SignerInfo entry without verifying its
-    cryptographic signature.
-
 type AuthenticodeSignerVerification struct {
 	SignerIndex       int
 	SignerCertificate *x509.Certificate
@@ -858,9 +459,6 @@ type AuthenticodeSignerVerification struct {
 	Trust             AuthenticodeTrustVerification
 	Revocation        AuthenticodeCheck
 }
-    AuthenticodeSignerVerification reports separated verification claims for one
-    CMS SignerInfo within an Authenticode signature.
-
 type AuthenticodeTimestamp struct {
 	Kind            AuthenticodeTimestampKind
 	HasSigningTime  bool
@@ -872,21 +470,10 @@ type AuthenticodeTimestamp struct {
 	Certificates    []*x509.Certificate
 	Signers         []AuthenticodeSigner
 	Raw             []byte
-
-	// Has unexported fields.
 }
-    AuthenticodeTimestamp preserves parsed countersignature or RFC 3161
-    timestamp metadata from a signer's unauthenticated attributes.
-
 type AuthenticodeTimestampKind int
-    AuthenticodeTimestampKind identifies the encoding of a signer timestamp.
-
 const (
-	// AuthenticodeTimestampPKCS9 identifies a PKCS#9 v1 countersignature
-	// (OID 1.2.840.113549.1.9.6).
 	AuthenticodeTimestampPKCS9 AuthenticodeTimestampKind = iota + 1
-	// AuthenticodeTimestampRFC3161 identifies an RFC 3161 TimeStampToken
-	// (OID 1.3.6.1.4.1.311.3.3.1 or 1.2.840.113549.1.9.16.2.14).
 	AuthenticodeTimestampRFC3161
 )
 type AuthenticodeTimestampVerification struct {
@@ -899,119 +486,46 @@ type AuthenticodeTimestampVerification struct {
 	ValidityBounds AuthenticodeCheck
 	Trust          AuthenticodeTrustVerification
 }
-    AuthenticodeTimestampVerification reports separated verification claims for
-    a PKCS#9 countersignature or RFC 3161 timestamp token.
-
 type AuthenticodeTrustVerification struct {
 	Status AuthenticodeVerificationStatus
 	Chains [][]*x509.Certificate
 	Reason string
 }
-    AuthenticodeTrustVerification reports offline X.509 certificate-chain
-    validation against caller-provided trust roots.
-
 type AuthenticodeVerification struct {
 	Signatures []AuthenticodeSignatureVerification
 }
-    AuthenticodeVerification summarizes offline verification results across all
-    PKCS#7 Authenticode signatures extracted from a PE image.
-
 type AuthenticodeVerificationStatus uint8
-    AuthenticodeVerificationStatus identifies the outcome of an individual
-    Authenticode verification claim.
-
 const (
-	// AuthenticodeStatusUnchecked indicates a check was skipped or lacked a
-	// required caller input (for example, chain trust when Roots is nil).
 	AuthenticodeStatusUnchecked AuthenticodeVerificationStatus = iota
-	// AuthenticodeStatusValid indicates the checked claim succeeded under the
-	// configured options.
 	AuthenticodeStatusValid
-	// AuthenticodeStatusInvalid indicates the checked claim failed structural,
-	// cryptographic, binding, attribute, or validity-time verification.
 	AuthenticodeStatusInvalid
-	// AuthenticodeStatusUnsupported indicates the structure relies on a digest,
-	// signature algorithm, or SignerInfo form unsupported for offline checks.
 	AuthenticodeStatusUnsupported
 )
 func (s AuthenticodeVerificationStatus) String() string
-    String returns the lowercase name of s.
-
 type AuthenticodeVerifyOptions struct {
-	// Roots supplies explicit trusted root certificates for publisher and
-	// timestamp chains. When nil, chain trust is not checked against OS trust
-	// and Trust.Status stays [AuthenticodeStatusUnchecked].
 	Roots *x509.CertPool
-
-	// TimestampRoots optionally overrides Roots when verifying timestamp
-	// authority chains. When nil, Roots is used if non-nil.
 	TimestampRoots *x509.CertPool
-
-	// Intermediates supplies additional intermediate CA certificates beyond the
-	// certificates embedded in each SignedData certificate set.
 	Intermediates *x509.CertPool
-
-	// CRLs supplies additional offline X.509 certificate revocation lists
-	// evaluated alongside CRLs embedded in SignedData.
 	CRLs []*x509.RevocationList
-
-	// VerificationTime pins the evaluation timestamp for certificate validity
-	// windows and chain verification. When zero, verified in-bounds timestamps
-	// provide the effective evaluation time for signer certificates, or the
-	// current system time is used only if Roots is non-nil or UseCurrentTime is
-	// true.
 	VerificationTime time.Time
-
-	// UseCurrentTime evaluates signer certificate validity against time.Now()
-	// when VerificationTime is zero and no valid timestamp is present.
 	UseCurrentTime bool
-
-	// SkipImageDigest skips PE image hashing (leaving Digest.Status as
-	// [AuthenticodeStatusUnchecked]). Useful when callers already computed or do
-	// not require PE image digest checks.
 	SkipImageDigest bool
-
-	// StrictPadding treats trailing NUL padding after a PKCS#7 SignedData TLV
-	// as invalid ([AuthenticodeStatusInvalid]) in [AuthenticodeSignatureVerification.Padding],
-	// mirroring Windows EnableCertPaddingCheck (CVE-2013-3900) hardening.
 	StrictPadding bool
-
-	// KeyUsages overrides extended key usage requirements for publisher chain
-	// verification when Roots is non-nil. Defaults to [x509.ExtKeyUsageCodeSigning].
 	KeyUsages []x509.ExtKeyUsage
-
-	// TimestampKeyUsages overrides extended key usage requirements for TSA chain
-	// verification when Roots or TimestampRoots is non-nil. Defaults to
-	// [x509.ExtKeyUsageTimeStamping].
 	TimestampKeyUsages []x509.ExtKeyUsage
-
-	// MaxVerifyOps caps total signer, timestamp, and chain verification steps
-	// performed per call. When <= 0, [MaxAuthenticodeVerifyOps] is used.
 	MaxVerifyOps int
 }
-    AuthenticodeVerifyOptions configures offline Authenticode integrity,
-    timestamp, and optional certificate-chain trust verification.
-
-    Zero options perform offline PE image digest, CMS signed-attribute and
-    signer-signature, and timestamp-token integrity checks without consulting
-    ambient operating-system trust stores or making network requests (AIA, OCSP,
-    or CRL).
-
 type BaseRelocBlock struct {
 	PageRVA     uint32
 	BlockSize   uint32
 	EntryCount  int
 	ActiveCount int
 }
-    BaseRelocBlock summarizes one IMAGE_BASE_RELOCATION block.
-
 type BaseRelocDirectory struct {
 	Blocks        []BaseRelocBlock
 	TotalEntries  int
 	ActiveEntries int
 }
-    BaseRelocDirectory summarizes all base relocation blocks in a PE image.
-
 type CLRHeader struct {
 	CB                      uint32
 	MajorRuntimeVersion     uint16
@@ -1025,7 +539,6 @@ type CLRHeader struct {
 	VTableFixups            DataDirectory
 	ExportAddressTableJumps DataDirectory
 	ManagedNativeHeader     DataDirectory
-
 	HasMetadata   bool
 	MetadataMajor uint16
 	MetadataMinor uint16
@@ -1033,16 +546,11 @@ type CLRHeader struct {
 	MetadataFlags uint16
 	Streams       []CLRStreamHeader
 }
-    CLRHeader describes the IMAGE_COR20_HEADER and optional CLI metadata root
-    ("BSJB") of a .NET PE image.
-
 type CLRStreamHeader struct {
 	Offset uint32
 	Size   uint32
 	Name   string
 }
-    CLRStreamHeader describes one stream entry in the .NET CLI metadata root.
-
 type CertificateRecord struct {
 	Offset         uint32
 	Length         uint32
@@ -1050,30 +558,14 @@ type CertificateRecord struct {
 	Type           uint16
 	PaddingNonZero bool
 }
-    CertificateRecord describes one WIN_CERTIFICATE entry in the security
-    directory. Offset is the file offset of the 8-byte header, Length is
-    dwLength including that header, and Revision and Type preserve the
-    unmodified header fields.
-
-    Enumerating records validates record framing and directory bounds,
-    and doesn't verify Authenticode signatures or decode embedded payloads.
-
 type CodeViewGUID struct {
 	Data1 uint32
 	Data2 uint16
 	Data3 uint16
 	Data4 [8]byte
 }
-    CodeViewGUID holds the 16-byte Microsoft mixed-endian GUID from an RSDS
-    CodeView record.
-
 func (g CodeViewGUID) Bytes() [16]byte
-    Bytes encodes g in Microsoft mixed-endian wire byte order.
-
 func (g CodeViewGUID) String() string
-    String formats g in canonical lowercase hyphenated form
-    (xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx).
-
 type CodeViewRecord struct {
 	Signature     uint32
 	GUID          CodeViewGUID
@@ -1082,18 +574,6 @@ type CodeViewRecord struct {
 	Age           uint32
 	PDBPath       []byte
 }
-    CodeViewRecord describes a decoded RSDS (CodeViewSignatureRSDS) or NB10
-    (CodeViewSignatureNB10) record stored in a DebugTypeCodeView debug entry.
-
-    For RSDS records, GUID and Age hold the PDB 7.0 identifier and age while
-    NB10Offset and NB10Signature are zero. For NB10 records, NB10Offset,
-    NB10Signature, and Age hold the PDB 2.0 header fields while GUID is zero.
-
-    PDBPath holds an owned copy of the raw path bytes before the NUL terminator,
-    preserving non-UTF-8 bytes verbatim. A nil slice means no trailing path
-    bytes were present after the fixed header; a non-nil empty slice means an
-    explicit empty NUL-terminated string.
-
 type DOSHeader struct {
 	Magic                 uint16
 	Cblp                  uint16
@@ -1113,19 +593,12 @@ type DOSHeader struct {
 	Oemid                 uint16
 	Oeminfo               uint16
 	Res2                  [10]uint16
-	AddressOfNewEXEHeader uint32 // e_lfanew
+	AddressOfNewEXEHeader uint32
 }
-    DOSHeader represents the standard MS-DOS header at file offset 0.
-
 type DataDirectory struct {
-	// VirtualAddress contains an RVA, except in the certificate directory,
-	// where it contains a file offset. Don't pass a certificate directory's
-	// VirtualAddress to [File.RVAToOffset].
 	VirtualAddress uint32
 	Size           uint32
 }
-    DataDirectory describes the location and size of a data directory.
-
 type DebugEntry struct {
 	Characteristics  uint32
 	TimeDateStamp    uint32
@@ -1137,11 +610,6 @@ type DebugEntry struct {
 	PointerToRawData uint32
 	CodeView         *CodeViewRecord
 }
-    DebugEntry describes one IMAGE_DEBUG_DIRECTORY record in file table order.
-    Scalar fields preserve unmodified directory values. Non-CodeView debug types
-    and unrecognized CodeView signatures are retained as metadata with CodeView
-    set to nil.
-
 type DelayImportLibrary struct {
 	Attributes                 uint32
 	DLL                        string
@@ -1154,21 +622,8 @@ type DelayImportLibrary struct {
 	TimeDateStamp              uint32
 	Symbols                    []ImportSymbol
 }
-    DelayImportLibrary describes one IMAGE_DELAYLOAD_DESCRIPTOR record in file
-    order, preserving spelling and duplicates.
-
-    Attributes preserves the unmodified descriptor AllAttributes field. Address
-    fields hold normalized RVAs: when Attributes has DelayImportAttrRVA set,
-    values come directly from the descriptor; when Attributes is 0 on PE32
-    images, nonzero 32-bit virtual addresses have OptionalHeader.ImageBase
-    subtracted. Symbols preserves descriptor order and derives each symbol's
-    ImportSymbol.IATSlotRVA from ImportAddressTableRVA without dereferencing
-    resolved pointers.
-
 type ExportDirectory struct {
 	DLL string
-	// DLLNameRVA is the unmodified export directory Name RVA. Zero means no
-	// DLL name is present. A nonzero RVA can point to an empty DLL string.
 	DLLNameRVA      uint32
 	Characteristics uint32
 	TimeDateStamp   uint32
@@ -1177,11 +632,6 @@ type ExportDirectory struct {
 	OrdinalBase     uint32
 	Symbols         []ExportSymbol
 }
-    ExportDirectory contains export metadata and address table entries in file
-    order. Symbols includes unused slots (RVA zero). Names preserve spelling,
-    duplicates, and name pointer table order within each symbol. No names are
-    synthesized.
-
 type ExportSymbol struct {
 	Ordinal   uint32
 	RVA       uint32
@@ -1189,431 +639,59 @@ type ExportSymbol struct {
 	Forwarder string
 	Forwarded bool
 }
-    ExportSymbol describes one export address table slot. Ordinal includes
-    the directory's ordinal base. RVA is the unmodified table value; ordinary
-    targets need not map to file bytes (for example, exported data in virtual
-    zero-fill). A nil Names slice means the slot has no name pointers; an empty
-    string in Names is a named entry. When Forwarded is true, Forwarder contains
-    the raw string at RVA, which can be empty. The parser doesn't validate its
-    syntax or resolve another DLL.
-
 type File struct {
 	DOSHeader      DOSHeader
 	FileHeader     FileHeader
 	OptionalHeader OptionalHeader
 	Sections       []Section
-
-	// Has unexported fields.
 }
-    File contains a snapshot of a PE image's headers and sections. If you don't
-    modify its exported fields, you can read a File concurrently.
-
 func New(data []byte) (*File, error)
-    New parses PE32 or PE32+ headers and the declared section table. It returns
-    an error if the headers are incomplete or invalid. It doesn't validate the
-    Windows loader's requirements or parse section bodies.
-
-    New records int64(len(data)) as File.FileSize, never the image's declared
-    file extent; parsing a truncated prefix succeeds as long as its headers and
-    section table fit in data. Call File.DeclaredExtent or File.InputTruncated
-    to detect when data is shorter than the declared headers, raw sections,
-    or certificate table, or call NewWithLength when only a stream prefix is
-    buffered and the full stream length is known.
-
-    New reads data synchronously. The returned File owns its metadata and
-    section names and retains no reference to data. You can reuse or release
-    data after New returns.
-
-    If section bodies are truncated, you can still inspect their headers.
-    Address translation returns offsets only for bytes within File.FileSize.
-
 func NewFromReaderAt(r io.ReaderAt, size int64) (*File, error)
-    NewFromReaderAt parses PE32 or PE32+ headers and the declared section table
-    from r with total byte length size, without reading the full file into
-    memory.
-
-    Like New, the returned File owns its metadata and section names and retains
-    no reference to r; callers may close r immediately after NewFromReaderAt
-    returns. Reads are bounded by MaxReaderAtReads, MaxReaderAtBytes, and
-    MaxReaderAtHeaderBytes.
-
 func NewWithLength(data []byte, fileSize int64) (*File, error)
-    NewWithLength parses PE32 or PE32+ headers and the declared section
-    table from data while recording fileSize as the image's total byte length
-    (File.FileSize). This lets stream callers that retain only a leading prefix
-    pass the full stream length so File.RVAToOffset and File.OffsetToRVA do not
-    clamp valid section extents to len(data). Methods that read payloads still
-    verify every slice against len(data).
-
-    Returns ErrInvalidHeader if fileSize is smaller than int64(len(data)).
-
 func Open(filename string) (*File, error)
-    Open reads the entire named file into memory and parses its headers and
-    section table. If you need to control input size or I/O, read the bytes in
-    your application and pass them to New.
-
 func (f *File) AuthenticodeDigest(data []byte, alg crypto.Hash) ([]byte, error)
-    AuthenticodeDigest calculates the Authenticode PE image digest of data
-    using alg. Supported algorithms are crypto.MD5, crypto.SHA1, crypto.SHA256,
-    crypto.SHA384, and crypto.SHA512.
-
-    Unlike signing tools that pad unaligned unsigned files to 8-byte boundaries,
-    AuthenticodeDigest hashes the exact non-excluded bytes present in data and
-    returns newly allocated digest bytes without mutating or retaining data.
-
 func (f *File) AuthenticodeDigestRanges(data []byte) ([]AuthenticodeDigestRange, error)
-    AuthenticodeDigestRanges returns the sorted, non-overlapping byte ranges of
-    data that contribute to f's Authenticode PE image digest.
-
-    The returned ranges cover the validated image from offset 0 through EOF,
-    excluding the 4-byte OptionalHeader.CheckSum field, the 8-byte
-    DataDirectory[DataDirectoryCertificate] entry when present, and the
-    WIN_CERTIFICATE table bytes when present. Callers should pass the same byte
-    slice passed to New.
-
 func (f *File) AuthenticodeDigests(data []byte, algs ...crypto.Hash) ([][]byte, error)
-    AuthenticodeDigests calculates Authenticode PE image digests of data across
-    all requested algorithms in a single pass. If algs is empty, it returns nil,
-    nil without reading data.
-
 func (f *File) AuthenticodeSignatures(data []byte) ([]AuthenticodeSignature, error)
-    AuthenticodeSignatures decodes bounded PKCS#7 SignedData metadata across all
-    CertificateTypePKCS7SignedData entries in the PE security directory.
-
-    If the security directory is absent or empty, AuthenticodeSignatures
-    returns nil, nil without allocating. Entries with other certificate types
-    are skipped without error. Nested signatures under OIDNestedSignature are
-    decoded in depth-first order after their enclosing signature and retain
-    NestedDepth > 0.
-
-    All returned slices and certificates are owned copies; callers may modify or
-    clear data after this call returns. Parsing metadata doesn't verify digests,
-    signatures, or trust chains.
-
 func (f *File) BaseRelocs(data []byte) (*BaseRelocDirectory, error)
-    BaseRelocs reads the base relocation directory (DataDirectoryBaseReloc,
-    index 5) from data. A missing directory returns nil, nil.
-
 func (f *File) CLR(data []byte) (*CLRHeader, error)
-    CLR reads the .NET CLR runtime header (DataDirectoryCLRRuntime, index 14)
-    and, when present, the CLI metadata root ("BSJB") and its stream headers.
-
-    A missing directory returns nil, nil. Malformed, truncated, or over-limit
-    metadata returns nil and an error.
-
 func (f *File) CertificatePayload(data []byte, record CertificateRecord) ([]byte, error)
-    CertificatePayload returns a newly allocated copy of the bCertificate
-    payload bytes for record, excluding its 8-byte WIN_CERTIFICATE header.
-
-    Callers may modify or clear data after CertificatePayload returns without
-    affecting the returned slice.
-
 func (f *File) Certificates(data []byte) ([]CertificateRecord, error)
-    Certificates enumerates the WIN_CERTIFICATE records in the security data
-    directory without decoding payloads or verifying signatures.
-
-    If the optional header doesn't include DataDirectoryCertificate or its
-    offset and size are both zero, Certificates returns nil, nil. On error,
-    it returns a nil slice rather than partial records.
-
-    Certificates validates 8-byte table and record alignment, alignment padding,
-    file bounds, overlap with PE headers or sections, and MaxCertificateRecords
-    and MaxCertificateBytes. It preserves records with unrecognized revision or
-    type values. Callers should pass the same PE image slice that was passed
-    to New; passing a different slice returns an error if bounds or metadata no
-    longer match.
-
 func (f *File) CertificatesFromReaderAt(r io.ReaderAt) ([]CertificateRecord, error)
-    CertificatesFromReaderAt enumerates WIN_CERTIFICATE records in the
-    security data directory from r without requiring the full image in memory.
-    It enforces the same bounds and limits as File.Certificates while bounding
-    I/O with MaxReaderAtReads and MaxCertificateBytes.
-
 func (f *File) ComputeCheckSum(data []byte) (uint32, error)
-    ComputeCheckSum computes the standard 16-bit carry-folded PE header checksum
-    (equivalent to Windows CheckSumMappedFile) over data, excluding the 4-byte
-    OptionalHeader.CheckSum field.
-
-    Pass the complete byte slice used with New. The returned value can be
-    compared against OptionalHeader.CheckSum via File.VerifyCheckSum.
-
 func (f *File) Debug(data []byte) ([]DebugEntry, error)
-    Debug reads the standard debug directory from the original bytes passed to
-    New. Don't modify data or f during a call. Results own all returned slices;
-    calls don't retain data, modify f, or cache results.
-
-    A missing directory returns nil, nil. Malformed, truncated, conflicting,
-    or over-limit metadata returns nil and an error, never partial results.
-
-    The debug directory table is mapped by RVA using File.RVAToOffset and must
-    fit as a contiguous 28-byte-aligned block within one header or raw section
-    range and within data.
-
-    For DebugTypeCodeView entries, PointerToRawData takes file-offset
-    precedence:
-      - If PointerToRawData != 0 and AddressOfRawData == 0, the payload is read
-        directly from file offset PointerToRawData within data and File.FileSize
-        (allowing overlay debug data outside mapped sections).
-      - If PointerToRawData != 0 and AddressOfRawData != 0, File.RVAToOffset
-        must map AddressOfRawData to PointerToRawData, and the payload must fit
-        within both the file bounds and the mapped RVA span; mismatches return
-        ErrInvalidDebug.
-      - If PointerToRawData == 0 and AddressOfRawData != 0, the payload is read
-        from the mapped RVA span.
-      - If both pointers are zero, ErrInvalidDebug is returned.
-
-    Entries with other DebugEntry.Type values retain their directory metadata
-    without decoding payloads. Unknown CodeView signatures in DebugTypeCodeView
-    entries still validate pointer/size bounds and leave CodeView nil.
-
 func (f *File) DeclaredExtent() (uint64, bool)
-    DeclaredExtent returns the highest declared file byte offset referenced
-    by the PE headers, SizeOfHeaders, non-empty section raw ranges, and the
-    certificate data directory, or (0, false) when f is nil or has invalid DOS
-    header offsets.
-
-    Virtual zero-fill regions (sections with SizeOfRawData == 0, or VirtualSize
-    exceeding SizeOfRawData) do not increase DeclaredExtent.
-
 func (f *File) DelayAwareImphash(data []byte) (string, error)
-    DelayAwareImphash reads standard and delayed imports via File.Imports and
-    File.DelayImports and computes their combined MD5 import hash. Returns ("",
-    ErrNoImports) when no imported symbols exist in either directory.
-
 func (f *File) DelayImports(data []byte) ([]DelayImportLibrary, error)
-    DelayImports reads the delayed import directory (DataDirectoryDelayImport,
-    directory index 13) from data using f's headers. Pass the original bytes
-    used with New. Don't modify data or f during a call. Results own their
-    strings and slices; neither f nor the results retain data. Calls don't cache
-    results or modify f.
-
-    A missing directory returns nil, nil. Malformed, truncated, unsupported, or
-    over-limit delayed import metadata returns nil and an error, never partial
-    results. Reads use File.RVAToOffset's mapping policy and must fit within one
-    selected header or raw section range and within data.
-
-    Descriptors with unsupported AllAttributes bits (anything other than 0
-    or DelayImportAttrRVA) return ErrInvalidDelayImport. Legacy VA-based
-    descriptors (AllAttributes == 0) are supported on PE32 images by subtracting
-    OptionalHeader.ImageBase from nonzero descriptor addresses and non-ordinal
-    thunk values, and rejected on PE32+ images with ErrInvalidDelayImport.
-
-    DelayImports uses ImportNameTableRVA when nonzero; if zero, it falls back to
-    ImportAddressTableRVA only when TimeDateStamp is zero (unbound).
-
 func (f *File) Exceptions(data []byte) ([]RuntimeFunction, error)
-    Exceptions reads the exception directory (DataDirectoryException, index 3)
-    as RUNTIME_FUNCTION entries (8-byte entries for ARM/ARM64/ARM64EC images,
-    12-byte entries for x64 and other architectures).
-
-    A missing directory returns nil, nil. Misaligned, truncated, or over-limit
-    metadata returns nil and an error.
-
 func (f *File) Exports(data []byte) (*ExportDirectory, error)
-    Exports reads the standard export directory from the original bytes passed
-    to New. Don't modify data or f during a call. Results own their strings and
-    slices. Calls don't retain data, modify f, or cache results.
-
-    A missing directory returns nil, nil. Malformed, truncated, or over-limit
-    metadata returns nil and an error, never partial results. Tables and strings
-    must fit within their selected header or raw section range, the original
-    file, and data. Forwarder strings must also terminate within the directory's
-    RVA range. Other tables and names may lie outside that range.
-
 func (f *File) ExportsFromReaderAt(r io.ReaderAt) (*ExportDirectory, error)
-    ExportsFromReaderAt reads the standard export directory from r using f's
-    headers, without requiring the full image in memory. It enforces the same
-    export limits and error semantics as File.Exports while bounding I/O with
-    MaxReaderAtReads and MaxReaderAtDirectoryBytes.
-
-    Results own their strings and slices and retain no reference to r.
-
 func (f *File) FileSize() int64
-    FileSize returns the byte length recorded by New or NewWithLength (or 0 when
-    f is nil).
-
 func (f *File) HasOverlappingSections() bool
-    HasOverlappingSections reports whether any non-empty sections overlap in
-    either raw file space or virtual address space.
-
 func (f *File) Imphash(data []byte) (string, error)
-    Imphash reads standard imports via File.Imports and computes the image's
-    import hash with Imphash. When the image contains no imported symbols,
-    Imphash returns ("", ErrNoImports) rather than md5(""). Parse errors and
-    import limits from File.Imports are returned unmodified.
-
 func (f *File) Imports(data []byte) ([]ImportLibrary, error)
-    Imports reads the standard import directory from data using f's headers.
-    Pass the original file bytes used by New. Don't modify data or f during the
-    call. Results own their strings and slices; neither f nor the results retain
-    data. Calls don't cache results or modify f.
-
-    A missing directory returns nil, nil. Malformed, truncated, unsupported,
-    or over-limit import data returns nil and an error, never partial results.
-    Reads use File.RVAToOffset's mapping policy and stay within the selected
-    header or raw section range. Lookup tables and strings must fit in that
-    range.
-
-    Imports uses the lookup table when present. If its RVA is zero, it uses the
-    import address table only when the descriptor's timestamp is zero (unbound).
-    It doesn't decode bound addresses, delayed imports, or loaded-memory images.
-
 func (f *File) ImportsFromReaderAt(r io.ReaderAt) ([]ImportLibrary, error)
-    ImportsFromReaderAt reads the standard import directory from r using f's
-    headers, without requiring the full image in memory. It enforces the same
-    import limits and error semantics as File.Imports while bounding I/O with
-    MaxReaderAtReads and MaxReaderAtDirectoryBytes.
-
-    Results own their strings and slices and retain no reference to r.
-
 func (f *File) InputTruncated() bool
-    InputTruncated reports whether File.FileSize is smaller than
-    File.DeclaredExtent.
-
 func (f *File) Is32Bit() bool
-    Is32Bit reports whether the file uses the PE32 optional header format.
-
 func (f *File) Is64Bit() bool
-    Is64Bit reports whether the file uses the PE32+ optional header format.
-
 func (f *File) IsDLL() bool
-    IsDLL reports whether the COFF characteristics mark the image as a
-    dynamic-link library (DLL).
-
 func (f *File) LayoutAnomalies() LayoutAnomalies
-    LayoutAnomalies inspects f's headers and section table without mutating f
-    and reports structural anomalies (unaligned e_lfanew, sections overlapping
-    PE headers, overlapping raw section ranges, and overlapping virtual section
-    ranges). Returns zero value when f is nil or unparsed.
-
 func (f *File) LoadConfig(data []byte) (*LoadConfigDirectory, error)
-    LoadConfig reads the load configuration directory (DataDirectoryLoadConfig,
-    index 10) from data. A missing directory returns nil, nil.
-
 func (f *File) NumberOfSections() int
-    NumberOfSections returns the number of parsed sections.
-
 func (f *File) OffsetToRVA(offset uint32) (uint32, bool)
-    OffsetToRVA converts a file offset to a relative virtual address.
-    It checks the headers, then the first matching raw section. Offsets outside
-    the original input or those ranges, and RVAs that overflow, return false.
-    If sections overlap, this method might not invert File.RVAToOffset.
-
 func (f *File) Overlay(data []byte) ([]byte, bool, error)
-    Overlay returns a newly allocated copy of trailing bytes after
-    File.DeclaredExtent, or (nil, false, nil) when no overlay is present.
-    Pass the complete byte slice used with New.
-
 func (f *File) OverlayEntropy(data []byte) (float64, bool, error)
-    OverlayEntropy computes the Shannon entropy ([0.0, 8.0] bits/byte) of
-    any trailing overlay bytes beyond File.DeclaredExtent without copying the
-    overlay. Returns (0, false, nil) when no overlay is present.
-
 func (f *File) OverlayOffset() (int64, bool)
-    OverlayOffset returns the starting file byte offset of trailing overlay
-    data beyond File.DeclaredExtent, or (0, false) when f is nil, has invalid
-    headers, is truncated, or has no trailing bytes.
-
 func (f *File) RVAToOffset(rva uint32) (uint32, bool)
-    RVAToOffset converts a relative virtual address to a file offset. Header
-    RVAs below SizeOfHeaders map directly. For other RVAs, it selects the first
-    section in table order whose max(VirtualSize, SizeOfRawData) range contains
-    the RVA.
-
-    For a section RVA, the byte must be in the section's raw data and within
-    the original input. Raw alignment padding can map to an offset. Virtual
-    zero-fill, missing bytes, and overflow return false. This method doesn't
-    emulate the Windows loader.
-
 func (f *File) ResourcePayload(data []byte, record ResourceRecord) ([]byte, error)
-    ResourcePayload returns a newly allocated copy of the payload bytes for
-    record, validating integer bounds, MaxResourcePayloadBytes, and section
-    mapping via File.RVAToOffset.
-
-    Pass the original file bytes used by New. Callers may modify or clear data
-    after ResourcePayload returns without affecting the returned slice. Payload
-    RVAs may point to any mapped header or raw section range, including sections
-    other than `.rsrc`, provided the full byte range fits within one contiguous
-    mapped span.
-
 func (f *File) Resources(data []byte) (*ResourceDirectory, error)
-    Resources reads resource directory metadata and leaf records from data
-    using f's headers without copying resource payloads. Pass the original
-    file bytes used by New. Don't modify data or f during the call. Results own
-    their slices and decoded strings; neither f nor the results retain data.
-    Calls don't cache results or modify f.
-
-    A missing directory (absent from data directories, or both RVA and size
-    zero) returns nil, nil. Malformed, truncated, cyclic, or over-limit resource
-    graphs return nil and an error, never partial results.
-
-    Resources traverses nodes in depth-first pre-order, iterating entries in
-    file order (`NumberOfNamedEntries` entries followed by `NumberOfIDEntries`
-    entries) at each directory node. Cycles (an entry targeting an active
-    ancestor node) return ErrInvalidResource. Shared non-ancestor subtrees
-    (DAGs) are re-traversed along each reaching path so all distinct resource
-    paths are preserved, with every visit charged against cumulative node,
-    entry, string, leaf, and output byte limits (ErrResourceLimit).
-
-    Offsets inside the resource directory (directory pointers, named
-    string offsets, and data entry pointers) are validated relative to the
-    resource root within the declared resource directory size and mapped via
-    [File.rvaSpan]. Named entries are decoded as little-endian UTF-16 strings
-    with unpaired surrogates replaced by U+FFFD. Leaf payload RVAs (`DataRVA`)
-    are preserved as raw metadata independent of the resource directory bounds
-    and may point to any section when later read via File.ResourcePayload.
-
 func (f *File) RichHeader(data []byte) (*RichHeader, error)
-    RichHeader locates and decodes the Rich header from the DOS stub using f's
-    validated header offsets. Pass the complete byte slice used with New.
-
-    When no "Rich" marker exists between the 64-byte DOS header and e_lfanew,
-    RichHeader returns (nil, nil). When multiple markers exist, RichHeader
-    scans backward from e_lfanew for the last "Rich" marker and then backward
-    in 4-byte steps for the nearest matching XOR-encoded "DanS" marker.
-    Missing matching markers, zero XOR keys, and short or unaligned spans return
-    ErrInvalidRichHeader; non-zero padding words in [4, 16) after "DanS" are
-    preserved with PaddingNonZero set to true, and checksum mismatches return
-    the decoded header with ChecksumValid set to false.
-
-    Results own their slices and retain no reference to data. Calls don't cache
-    results or modify f.
-
 func (f *File) SectionByName(name string) *Section
-    SectionByName returns a pointer into Sections for the first matching name,
-    or nil. Modifying the returned section modifies the File.
-
 func (f *File) SectionEntropy(data []byte, index int) (float64, error)
-    SectionEntropy computes the Shannon entropy ([0.0, 8.0] bits/byte) of the
-    raw bytes for section index without copying the section body. Returns 0,
-    nil when SizeOfRawData is zero.
-
 func (f *File) TLS(data []byte) (*TLSDirectory, error)
-    TLS reads the Thread Local Storage directory (DataDirectoryTLS, index 9) and
-    its null-terminated AddressOfCallBacks pointer array from data.
-
-    A missing directory returns nil, nil. Malformed, truncated, or over-limit
-    metadata returns nil and an error.
-
 func (f *File) VerifyAuthenticode(data []byte, opts AuthenticodeVerifyOptions) (AuthenticodeVerification, error)
-    VerifyAuthenticode parses Authenticode PKCS#7 signatures in data and
-    verifies image digests, CMS signatures, timestamps, and optional
-    certificate-chain trust offline according to opts.
-
-    Callers must pass the same byte slice passed to New. If data contains
-    no Authenticode PKCS#7 signatures, VerifyAuthenticode returns an empty
-    AuthenticodeVerification and nil error.
-
 func (f *File) VerifyAuthenticodeSignatures(data []byte, sigs []AuthenticodeSignature, opts AuthenticodeVerifyOptions) (AuthenticodeVerification, error)
-    VerifyAuthenticodeSignatures verifies pre-parsed Authenticode signatures
-    against data offline according to opts.
-
 func (f *File) VerifyCheckSum(data []byte) (bool, error)
-    VerifyCheckSum reports whether File.ComputeCheckSum(data) matches
-    f.OptionalHeader.CheckSum. Note that Windows PE linkers often leave
-    OptionalHeader.CheckSum as 0 for unsigned user-mode binaries; VerifyCheckSum
-    checks exact equality against the header field.
-
 type FileHeader struct {
 	Machine              uint16
 	NumberOfSections     uint16
@@ -1623,8 +701,6 @@ type FileHeader struct {
 	SizeOfOptionalHeader uint16
 	Characteristics      uint16
 }
-    FileHeader contains the COFF file header of a PE image.
-
 type FixedFileInfo struct {
 	Signature        uint32
 	StrucVersion     uint32
@@ -1640,16 +716,10 @@ type FixedFileInfo struct {
 	FileDateMS       uint32
 	FileDateLS       uint32
 }
-    FixedFileInfo represents the Windows VS_FIXEDFILEINFO structure embedded in
-    the root VS_VERSION_INFO record.
-
 type ImportLibrary struct {
 	DLL     string
 	Symbols []ImportSymbol
 }
-    ImportLibrary describes one standard import descriptor. DLL and Symbols
-    preserve their file order and spelling, including duplicate entries.
-
 type ImportSymbol struct {
 	Name       string
 	Hint       uint16
@@ -1658,28 +728,13 @@ type ImportSymbol struct {
 	IATSlotRVA uint32
 	HasIATSlot bool
 }
-    ImportSymbol identifies an import by name and hint, or by ordinal. When
-    ByOrdinal is true, Name and Hint are empty and zero. Otherwise, Ordinal is
-    zero. ByOrdinal distinguishes ordinal zero from a named import.
-
-    When HasIATSlot is true, IATSlotRVA holds the RVA of the symbol's import
-    address table (FirstThunk) slot, derived as FirstThunk + index*pointerWidth
-    without dereferencing resolved IAT pointer values. When FirstThunk is zero
-    or FirstThunk + index*pointerWidth overflows uint32, HasIATSlot is false and
-    IATSlotRVA is zero; valid lookup-table imports still succeed.
-
 type LayoutAnomalies struct {
 	UnalignedPEHeader     bool
 	RawSectionOverlap     bool
 	VirtualSectionOverlap bool
 	SectionHeaderOverlap  bool
 }
-    LayoutAnomalies reports non-fatal PE structural anomalies that commonly
-    trigger parser differentials or Windows loader rejections.
-
 func (a LayoutAnomalies) Any() bool
-    Any reports whether any layout anomaly was detected.
-
 type LoadConfigDirectory struct {
 	Size                           uint32
 	TimeDateStamp                  uint32
@@ -1698,21 +753,9 @@ type LoadConfigDirectory struct {
 	GuardFlags                     uint32
 	CHPEMetadataPointer            uint64
 }
-    LoadConfigDirectory describes key fields from IMAGE_LOAD_CONFIG_DIRECTORY32
-    or IMAGE_LOAD_CONFIG_DIRECTORY64, including SafeSEH, SecurityCookie,
-    GuardCF, and CHPE/ARM64EC metadata.
-
 func (l *LoadConfigDirectory) HasCHPE() bool
-    HasCHPE reports whether CHPE/ARM64EC hybrid metadata pointer is populated.
-
 func (l *LoadConfigDirectory) HasGuardCF() bool
-    HasGuardCF reports whether Control Flow Guard function table metadata is
-    populated.
-
 func (l *LoadConfigDirectory) HasSafeSEH() bool
-    HasSafeSEH reports whether SafeSEH handler table metadata is populated
-    (PE32).
-
 type OptionalHeader struct {
 	Magic                       uint16
 	MajorLinkerVersion          uint8
@@ -1722,7 +765,7 @@ type OptionalHeader struct {
 	SizeOfUninitializedData     uint32
 	AddressOfEntryPoint         uint32
 	BaseOfCode                  uint32
-	BaseOfData                  uint32 // PE32 only
+	BaseOfData                  uint32
 	ImageBase                   uint64
 	SectionAlignment            uint32
 	FileAlignment               uint32
@@ -1746,19 +789,11 @@ type OptionalHeader struct {
 	NumberOfRvaAndSizes         uint32
 	DataDirectories             [NumberOfDataDirectories]DataDirectory
 }
-    OptionalHeader contains the optional header fields for a PE32 or PE32+
-    image. Fields that differ in width use types large enough for either format.
-
 type ResourceComponent struct {
 	Name  string
 	ID    uint32
 	Named bool
 }
-    ResourceComponent identifies one named UTF-16 or numeric step in a resource
-    path. When Named is true, Name holds the decoded string and ID is zero.
-    Otherwise, Name is empty and ID holds the entry's 31-bit numeric identifier.
-    Named distinguishes an empty string name from numeric identifier zero.
-
 type ResourceDirectory struct {
 	Characteristics      uint32
 	TimeDateStamp        uint32
@@ -1768,9 +803,6 @@ type ResourceDirectory struct {
 	NumberOfIDEntries    uint16
 	Records              []ResourceRecord
 }
-    ResourceDirectory describes the root IMAGE_RESOURCE_DIRECTORY header and all
-    leaf resource records reached during bounded traversal.
-
 type ResourceRecord struct {
 	Path     []ResourceComponent
 	DataRVA  uint32
@@ -1778,24 +810,11 @@ type ResourceRecord struct {
 	CodePage uint32
 	Reserved uint32
 }
-    ResourceRecord describes one IMAGE_RESOURCE_DATA_ENTRY leaf record and
-    the path of components from the root directory to the leaf. Standard
-    Windows resources use three components (Type, Name or ID, Language), while
-    nonstandard trees produce shorter or longer paths up to MaxResourceDepth.
-
-    DataRVA, Size, CodePage, and Reserved preserve the raw entry fields without
-    validating or copying payload bytes. Call File.ResourcePayload to read
-    requested payload bytes.
-
 type RichEntry struct {
 	ToolID  uint16
 	Version uint16
 	Count   uint32
 }
-    RichEntry describes one decoded (@comp.id, count) entry in a RichHeader.
-    ToolID and Version preserve the raw 16-bit linker/compiler identifiers
-    without product-name lookup or aggregate queries.
-
 type RichHeader struct {
 	Offset           int64
 	Length           int64
@@ -1808,75 +827,27 @@ type RichHeader struct {
 	ClearData        []byte
 	Entries          []RichEntry
 }
-    RichHeader describes a decoded MSVC-style Rich header located between the
-    DOS header and the PE signature. RawData and ClearData retain owned copies
-    of the [Offset, RichOffset) byte span before the trailing "Rich" marker and
-    XOR key.
-
 func (r *RichHeader) MD5() string
-    MD5 returns the lowercase hexadecimal MD5 digest of r.ClearData (the
-    standard threat-intel Rich header hash), or "" when r is nil or ClearData is
-    empty.
-
 type RuntimeFunction struct {
 	BeginAddress uint32
 	EndAddress   uint32
 	UnwindData   uint32
 }
-    RuntimeFunction represents one IMAGE_RUNTIME_FUNCTION_ENTRY record from the
-    exception directory (.pdata). For ARM, ARM64, and ARM64EC images (8-byte
-    entries), EndAddress is zero.
-
 type SafeReader struct {
-	// Has unexported fields.
 }
-    SafeReader reads integers and strings from a byte slice with bounds checks.
-    It retains a reference to the slice. The zero value reads an empty buffer.
-
 func NewSafeReader(data []byte) *SafeReader
-    NewSafeReader wraps data without copying it. Don't modify data concurrently
-    with reads through the returned SafeReader.
-
 func (r *SafeReader) CheckBounds(offset int64, length int64) bool
-    CheckBounds reports whether the range [offset, offset+length) is within the
-    input.
-
 func (r *SafeReader) ReadASCIIZ(offset int64, maxLen int64) (string, error)
-    ReadASCIIZ reads a NUL-terminated string starting at offset. It reads at
-    most maxLen bytes, including the terminator, and returns a copy without the
-    NUL. It preserves the input bytes without validating their encoding.
-
-    If offset is outside the input or maxLen is nonpositive, ReadASCIIZ returns
-    ErrOutOfBounds. If no NUL occurs within maxLen bytes and the input,
-    it returns ErrUnterminatedString.
-
 func (r *SafeReader) ReadUint16(offset int64) (uint16, error)
-    ReadUint16 reads a little-endian uint16 at the specified offset.
-
 func (r *SafeReader) ReadUint32(offset int64) (uint32, error)
-    ReadUint32 reads a little-endian uint32 at the specified offset.
-
 func (r *SafeReader) ReadUint64(offset int64) (uint64, error)
-    ReadUint64 reads a little-endian uint64 at the specified offset.
-
 func (r *SafeReader) ReadUint8(offset int64) (uint8, error)
-    ReadUint8 reads a uint8 at the specified offset.
-
 func (r *SafeReader) Size() int64
-    Size returns the input size in bytes.
-
 func (r *SafeReader) Slice(offset int64, length int64) ([]byte, error)
-    Slice returns the bytes in the range [offset, offset+length). It checks
-    for invalid bounds and integer overflow. The returned slice shares its
-    underlying array with the input.
-
 type Section struct {
 	SectionHeader
 	Index int
 }
-    Section contains a section header and its zero-based index in the section
-    table.
-
 type SectionHeader struct {
 	Name                 string
 	VirtualSize          uint32
@@ -1889,8 +860,6 @@ type SectionHeader struct {
 	NumberOfLinenumbers  uint16
 	Characteristics      uint32
 }
-    SectionHeader contains the fields of a 40-byte PE section header.
-
 type TLSDirectory struct {
 	StartAddressOfRawData uint64
 	EndAddressOfRawData   uint64
@@ -1900,18 +869,12 @@ type TLSDirectory struct {
 	Characteristics       uint32
 	Callbacks             []uint64
 }
-    TLSDirectory describes the IMAGE_TLS_DIRECTORY32 or IMAGE_TLS_DIRECTORY64
-    structure and its decoded callback virtual addresses.
-
 type VersionBlock struct {
 	Key       string
 	Type      uint16
 	RawValue  []byte
 	RawRemain []byte
 }
-    VersionBlock preserves an unrecognized child block encountered directly
-    inside VS_VERSION_INFO without discarding custom metadata.
-
 type VersionInfo struct {
 	Key           string
 	Type          uint16
@@ -1922,48 +885,22 @@ type VersionInfo struct {
 	Translations  []VersionTranslation
 	UnknownBlocks []VersionBlock
 }
-    VersionInfo holds decoded Windows VS_VERSION_INFO records from a resource
-    payload in file order. All strings, slices, and byte buffers are owned by
-    the returned value and retain no reference to the input slice.
-
 func ParseVersionInfo(payload []byte) (*VersionInfo, error)
-    ParseVersionInfo decodes a Windows VS_VERSION_INFO resource payload under
-    explicit node, count, string-unit, and output-byte limits.
-
-    Pass a single RT_VERSION resource payload (for example from
-    File.ResourcePayload). Bytes after the root structure's declared length are
-    ignored to accommodate section padding. Malformed, truncated, or over-limit
-    structures return nil and an error classified with ErrInvalidVersionInfo or
-    ErrVersionInfoLimit.
-
 type VersionString struct {
 	Key   string
 	Value string
 }
-    VersionString represents one ordered key-value entry inside a
-    VersionStringTable. Duplicate keys and empty values are preserved without
-    overwriting.
-
 type VersionStringTable struct {
 	Key     string
 	Entries []VersionString
 }
-    VersionStringTable represents one ordered language/code-page StringTable
-    child block inside a StringFileInfo container.
-
 type VersionTranslation struct {
 	LanguageID uint16
 	CodePage   uint16
 }
-    VersionTranslation represents one (LanguageID, CodePage) pair from a
-    VarFileInfo "Translation" record.
-
 type VersionVar struct {
 	Key          string
 	Type         uint16
 	Translations []VersionTranslation
 	RawValue     []byte
 }
-    VersionVar represents one Var record inside a VarFileInfo container. When
-    Key is "Translation", Translations holds the decoded (LanguageID, CodePage)
-    pairs in file order. RawValue retains an owned copy of the value bytes.

@@ -3,8 +3,9 @@
 #
 # Usage: scripts/check-api.sh [--update]
 #
-# The golden file api/root.txt holds `go doc -all .`, so it covers every
-# exported symbol and its doc comment. Committing a regenerated file is how an
+# The golden file api/root.txt holds compact exported Go declarations from
+# `go doc -all .` (constants, vars, functions, methods, types, and struct
+# fields, without doc-comment prose). Committing a regenerated file is how an
 # API change gets announced; see CONTRIBUTING.md ("Validate a change").
 set -eu
 
@@ -21,18 +22,27 @@ case "${1:-}" in
     ;;
 esac
 
-# Drop the blank line `go doc` writes at the end, so the golden file stays
-# byte-stable and holds no trailing whitespace.
+# Extract compact exported declarations (no doc-comment prose) so docstring
+# edits don't churn the golden file while every exported symbol/type/field/
+# method signature change is still caught.
 normalize() {
-  awk '{
-    if (length($0)) {
-      while (n > 0) { print ""; n = n - 1 }
-      n = 0
+  awk '
+    /^(const|var|func|type) / {
       print
+      if (/\($/ || /\{$/) inblock = 1
       next
     }
-    n++
-  }'
+    inblock {
+      if (/^\)/ || /^\}/) {
+        print
+        inblock = 0
+        next
+      }
+      if (/^[ \t]*\/\// || /^[ \t]*$/) next
+      sub(/[ \t]*\/\/.*$/, "")
+      print
+    }
+  '
 }
 
 actual=${TMPDIR:-/tmp}/go-pe-check-api.$$.out
