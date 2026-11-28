@@ -1,6 +1,7 @@
 package pe
 
 import (
+	"bytes"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -471,8 +472,7 @@ func (p *versionParser) parseVarFileInfo(container versionNode, out *VersionInfo
 
 		var rawCopy []byte
 		if rawLen > 0 {
-			rawCopy = make([]byte, rawLen)
-			copy(rawCopy, p.data[varNode.valStart:varNode.valEnd])
+			rawCopy = bytes.Clone(p.data[varNode.valStart:varNode.valEnd])
 		}
 
 		v := VersionVar{
@@ -524,13 +524,11 @@ func (p *versionParser) parseUnknownBlock(node versionNode, out *VersionInfo) er
 	}
 	var rawVal []byte
 	if valLen > 0 {
-		rawVal = make([]byte, valLen)
-		copy(rawVal, p.data[node.valStart:node.valEnd])
+		rawVal = bytes.Clone(p.data[node.valStart:node.valEnd])
 	}
 	var rawRem []byte
 	if remLen > 0 {
-		rawRem = make([]byte, remLen)
-		copy(rawRem, p.data[remStart:node.nodeEnd])
+		rawRem = bytes.Clone(p.data[remStart:node.nodeEnd])
 	}
 	out.UnknownBlocks = append(out.UnknownBlocks, VersionBlock{
 		Key:       node.key,

@@ -2,6 +2,7 @@ package detect
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -48,12 +49,9 @@ func Rich(f *pe.File, data []byte) (RichAnomalies, error) {
 		out.LinkerVersionMismatch = true
 	}
 
-	for i := range f.Sections {
-		if isDebugSectionName(f.Sections[i].Name) {
-			out.SpoofedOnNonMSVC = true
-			break
-		}
-	}
+	out.SpoofedOnNonMSVC = slices.ContainsFunc(f.Sections, func(s pe.Section) bool {
+		return isDebugSectionName(s.Name)
+	})
 	if !out.SpoofedOnNonMSVC {
 		// Windows MSVC Rust/Nim builds legitimately use MSVC link.exe and emit
 		// Rich headers, so only flag Go toolchains here alongside DWARF sections.
@@ -121,19 +119,12 @@ func PDB(f *pe.File, data []byte) (PDBAnomalies, error) {
 		if !utf8.Valid(cv.PDBPath) {
 			out.NonUTF8Path = true
 		}
-		for _, b := range cv.PDBPath {
-			if b < 0x20 {
-				out.ControlCharsInPath = true
-				break
-			}
-		}
+		out.ControlCharsInPath = out.ControlCharsInPath ||
+			slices.ContainsFunc(cv.PDBPath, func(b byte) bool { return b < 0x20 })
 		low := strings.ToLower(string(cv.PDBPath))
-		for _, marker := range devPathMarkers {
-			if strings.Contains(low, marker) {
-				out.DeveloperPathLeak = true
-				out.LeakedPaths = append(out.LeakedPaths, string(cv.PDBPath))
-				break
-			}
+		if slices.ContainsFunc(devPathMarkers, func(m string) bool { return strings.Contains(low, m) }) {
+			out.DeveloperPathLeak = true
+			out.LeakedPaths = append(out.LeakedPaths, string(cv.PDBPath))
 		}
 	}
 
