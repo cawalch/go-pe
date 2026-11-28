@@ -21,10 +21,6 @@ for pre-v1 releases (`0.y.z` minor bumps may include API additions or changes).
 - `detect` subpackage (`github.com/cawalch/go-pe/detect`) with heuristic
   checks: `detect.Sections`, `detect.Mitigations`, `detect.ImportsAndExports`,
   `detect.Runtime`, `detect.Rich`, and `detect.PDB` (#84, #85).
-- `scripts/verify.sh`, one command for the shared local and CI gates, plus the
-  `api/root.txt` exported-API golden file and a stricter `golangci-lint` set:
-  `exhaustive`, `nilerr`, `unconvert`, `unparam`, `godoclint`, and `depguard`
-  with a stdlib-only allowlist (#102).
 
 ## [v0.2.0] - 2026-11-21
 

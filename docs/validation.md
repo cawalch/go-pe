@@ -28,12 +28,12 @@ and reading absent imports fails. These are distinct expected contracts.
 
 ## Run the checks
 
-From the repository root, run the definition of done. It holds every gate
-command and names the failing step; CI invokes the same steps, so nothing else
-defines done (see `CONTRIBUTING.md`, "Validate a change"):
+From the repository root:
 
 ```sh
-./scripts/verify.sh
+go test -race ./...
+go vet ./...
+(cd benchmarks/exports && go test -race -v ./... && go vet ./...)
 ```
 
 The comparison CI job runs the compiler corpus on Go 1.26. Root CI also runs on
