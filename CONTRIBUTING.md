@@ -34,13 +34,31 @@ for the README, repository documentation, and prose in code comments. Follow
 
 ## Validate a change
 
-From the repository root, format the Go files and run the tests and static checks:
+From the repository root, run the definition of done:
 
 ```sh
-gofmt -w *.go
-go test -race -cover ./...
-go vet ./...
+./scripts/verify.sh
 ```
+
+It runs formatting, `go fix -diff`, `go vet`, `golangci-lint`, the race and
+32-bit test runs, the Windows cross-build, the exported-API gate, and the
+lint and test steps of the comparison module. It stops at the first failure and
+names the step. CI runs the same steps, so nothing else defines done. To
+iterate on one step, name it, such as `./scripts/verify.sh test`. When the
+`fmt` step fails, run `gofmt -w .` and run the script again.
+
+The `api` step compares `go doc -all .` with the committed `api/root.txt`. When
+you add, remove, or reword exported API, update the docstrings, examples, and
+`docs/`, then refresh the golden file and commit it with the change:
+
+```sh
+./scripts/check-api.sh --update
+```
+
+The `fix` and `api` steps assume the stable toolchain, because `go fix` ships a
+different fixer set per Go release and `go doc` rendering can change with it.
+The `test386` step needs a host that supports `GOARCH=386`; on other hosts it
+announces a skip, and CI runs it on `ubuntu-latest`.
 
 For parser or reader changes, run the applicable fuzz target:
 

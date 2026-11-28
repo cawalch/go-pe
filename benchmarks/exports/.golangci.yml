@@ -1,0 +1,35 @@
+version: "2"
+
+# The comparison module imports third-party libraries on purpose, so it keeps
+# its own config instead of the root module's stdlib-only allowlist.
+linters:
+  enable:
+    - errcheck
+    - errorlint
+    - exhaustive
+    - godoclint
+    - govet
+    - ineffassign
+    - intrange
+    - nilerr
+    - perfsprint
+    - revive
+    - staticcheck
+    - unconvert
+    - unparam
+    - unused
+  settings:
+    exhaustive:
+      # Same convention as the root module: a default case covers values
+      # outside the subset, such as the hash algorithms with no signature peer.
+      default-signifies-exhaustive: true
+    revive:
+      rules:
+        - name: redefines-builtin-id
+  exclusions:
+    rules:
+      - path: _test\.go
+        linters:
+          - perfsprint
+          - unparam
+          - revive

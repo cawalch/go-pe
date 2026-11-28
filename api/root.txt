@@ -1,0 +1,906 @@
+const (
+	MaxNestedSignatures = 16
+	MaxAuthenticodeSignatures = 64
+	MaxAuthenticodeSigners = 64
+	MaxAuthenticodeCertificates = 256
+	MaxAuthenticodeCRLs = 256
+	MaxAuthenticodeAttributes = 256
+)
+const (
+	MaxBaseRelocBlocks  = 65536
+	MaxBaseRelocEntries = 1 << 20
+	MaxBaseRelocBytes   = 16 << 20
+)
+const (
+	RelocBasedAbsolute uint16 = 0
+	RelocBasedHigh     uint16 = 1
+	RelocBasedLow      uint16 = 2
+	RelocBasedHighLow  uint16 = 3
+	RelocBasedHighAdj  uint16 = 4
+	RelocBasedDir64    uint16 = 10
+)
+const (
+	MaxASN1Depth = 256
+	MaxASN1Elements = 65536
+)
+const (
+	CertificateRevision1_0 uint16 = 0x0100
+	CertificateRevision2_0 uint16 = 0x0200
+	CertificateTypeX509 uint16 = 0x0001
+	CertificateTypePKCS7SignedData uint16 = 0x0002
+	CertificateTypeReserved1 uint16 = 0x0003
+	CertificateTypeTSStackSigned uint16 = 0x0004
+)
+const (
+	MaxCertificateRecords = 1024
+	MaxCertificateBytes = 4 << 20
+)
+const (
+	CLRFlagILOnly           uint32 = 0x00000001
+	CLRFlagStrongNameSigned uint32 = 0x00000008
+	CLRFlagNativeEntryPoint uint32 = 0x00000010
+)
+const (
+	DebugTypeUnknown              uint32 = 0
+	DebugTypeCOFF                 uint32 = 1
+	DebugTypeCodeView             uint32 = 2
+	DebugTypeFPO                  uint32 = 3
+	DebugTypeMisc                 uint32 = 4
+	DebugTypeException            uint32 = 5
+	DebugTypeFixup                uint32 = 6
+	DebugTypeOmapToSrc            uint32 = 7
+	DebugTypeOmapFromSrc          uint32 = 8
+	DebugTypeBorland              uint32 = 9
+	DebugTypeReserved10           uint32 = 10
+	DebugTypeCLSID                uint32 = 11
+	DebugTypeVCFeature            uint32 = 12
+	DebugTypePOGO                 uint32 = 13
+	DebugTypeILTCG                uint32 = 14
+	DebugTypeMPX                  uint32 = 15
+	DebugTypeRepro                uint32 = 16
+	DebugTypeSPGO                 uint32 = 18
+	DebugTypeExDLLCharacteristics uint32 = 20
+)
+const (
+	CodeViewSignatureRSDS uint32 = 0x53445352
+	CodeViewSignatureNB10 uint32 = 0x3031424e
+)
+const (
+	MaxDebugEntries = 256
+	MaxDebugPayloadBytes = 64 << 10
+	MaxCodeViewPathBytes = 4096
+	MaxDebugTotalBytes = 1 << 20
+)
+const (
+	MaxDelayImportLibraries = 1024
+	MaxDelayImportSymbols = 65536
+	MaxDelayImportNameBytes = 4096
+	MaxDelayImportStringBytes = 1 << 20
+)
+const (
+	MaxExportSymbols = 65536
+	MaxExportNames = 65536
+	MaxExportNameBytes = 4096
+	MaxExportStringBytes = 1 << 20
+)
+const (
+	MaxImportLibraries = 1024
+	MaxImportSymbols = 65536
+	MaxImportNameBytes = 4096
+	MaxImportStringBytes = 1 << 20
+)
+const (
+	MaxReaderAtHeaderBytes = 1 << 20
+	MaxReaderAtReads = 1024
+	MaxReaderAtBytes = 2 << 20
+	MaxReaderAtDirectoryBytes = 16 << 20
+)
+const (
+	MaxResourceDepth = 16
+	MaxResourceNodes = 8192
+	MaxResourceEntries = 32768
+	MaxResourceRecords = 16384
+	MaxResourceNameUnits = 2048
+	MaxResourceStringUnits = 1 << 17
+	MaxResourceOutputBytes = 4 << 20
+	MaxResourcePayloadBytes = 16 << 20
+)
+const (
+	RichMarker uint32 = 0x68636952
+	DanSMarker uint32 = 0x536e6144
+)
+const (
+	MaxRichStubBytes = 1 << 20
+	MaxRichHeaderBytes = 64 << 10
+	MaxRichEntries = 4096
+)
+const (
+	DOSMagic = 0x5A4D
+	PEMagic  = 0x00004550
+)
+const (
+	OptionalHeaderMagicPE32  = 0x10b
+	OptionalHeaderMagicPE32P = 0x20b
+	OptionalHeaderMagicROM   = 0x107
+)
+const (
+	DataDirectoryExport       = 0
+	DataDirectoryImport       = 1
+	DataDirectoryResource     = 2
+	DataDirectoryException    = 3
+	DataDirectoryCertificate  = 4
+	DataDirectoryBaseReloc    = 5
+	DataDirectoryDebug        = 6
+	DataDirectoryArchitecture = 7
+	DataDirectoryGlobalPtr    = 8
+	DataDirectoryTLS          = 9
+	DataDirectoryLoadConfig   = 10
+	DataDirectoryBoundImport  = 11
+	DataDirectoryIAT          = 12
+	DataDirectoryDelayImport  = 13
+	DataDirectoryCLRRuntime   = 14
+	DataDirectoryReserved     = 15
+	NumberOfDataDirectories   = 16
+)
+const (
+	MachineUnknown   = 0x0
+	MachineI386      = 0x14c
+	MachineR3000     = 0x162
+	MachineR4000     = 0x166
+	MachineR10000    = 0x168
+	MachineWCEMIPSV2 = 0x169
+	MachineAlpha     = 0x184
+	MachineSH3       = 0x1a2
+	MachineSH3DSP    = 0x1a3
+	MachineSH3E      = 0x1a4
+	MachineSH4       = 0x1a6
+	MachineSH5       = 0x1a8
+	MachineARM       = 0x1c0
+	MachineThumb     = 0x1c2
+	MachineARMNT     = 0x1c4
+	MachineAM33      = 0x1d3
+	MachinePowerPC   = 0x1f0
+	MachinePowerPCFP = 0x1f1
+	MachineIA64      = 0x200
+	MachineMIPS16    = 0x266
+	MachineAlpha64   = 0x284
+	MachineMIPSFPU   = 0x366
+	MachineMIPSFPU16 = 0x466
+	MachineTriCore   = 0x520
+	MachineCEF       = 0xcef
+	MachineEBC       = 0xebc
+	MachineAMD64     = 0x8664
+	MachineM32R      = 0x9041
+	MachineARM64EC   = 0xa641
+	MachineARM64     = 0xaa64
+	MachineCEE       = 0xc0ee
+)
+const (
+	DllCharacteristicsHighEntropyVA       = 0x0020
+	DllCharacteristicsDynamicBase         = 0x0040
+	DllCharacteristicsForceIntegrity      = 0x0080
+	DllCharacteristicsNXCompat            = 0x0100
+	DllCharacteristicsNoIsolation         = 0x0200
+	DllCharacteristicsNoSEH               = 0x0400
+	DllCharacteristicsNoBind              = 0x0800
+	DllCharacteristicsAppContainer        = 0x1000
+	DllCharacteristicsWDMDriver           = 0x2000
+	DllCharacteristicsGuardCF             = 0x4000
+	DllCharacteristicsTerminalServerAware = 0x8000
+)
+const (
+	SubsystemUnknown                = 0
+	SubsystemNative                 = 1
+	SubsystemWindowsGUI             = 2
+	SubsystemWindowsCUI             = 3
+	SubsystemOS2CUI                 = 5
+	SubsystemPOSIXCUI               = 7
+	SubsystemNativeWindows          = 8
+	SubsystemWindowsCEGUI           = 9
+	SubsystemEFIApplication         = 10
+	SubsystemEFIBootServiceDriver   = 11
+	SubsystemEFIRuntimeDriver       = 12
+	SubsystemEFIROM                 = 13
+	SubsystemXBOX                   = 14
+	SubsystemWindowsBootApplication = 16
+)
+const (
+	CharacteristicsRelocsStripped       = 0x0001
+	CharacteristicsExecutableImage      = 0x0002
+	CharacteristicsLineNumsStripped     = 0x0004
+	CharacteristicsLocalSymsStripped    = 0x0008
+	CharacteristicsAggressiveWsTrim     = 0x0010
+	CharacteristicsLargeAddressAware    = 0x0020
+	CharacteristicsBytesReversedLo      = 0x0080
+	Characteristics32BitMachine         = 0x0100
+	CharacteristicsDebugStripped        = 0x0200
+	CharacteristicsRemovableRunFromSwap = 0x0400
+	CharacteristicsNetRunFromSwap       = 0x0800
+	CharacteristicsSystem               = 0x1000
+	CharacteristicsDLL                  = 0x2000
+	CharacteristicsUpSystemOnly         = 0x4000
+	CharacteristicsBytesReversedHi      = 0x8000
+)
+const (
+	SectionTypeNoPad            = 0x00000008
+	SectionCntCode              = 0x00000020
+	SectionCntInitializedData   = 0x00000040
+	SectionCntUninitializedData = 0x00000080
+	SectionLnkOther             = 0x00000100
+	SectionLnkInfo              = 0x00000200
+	SectionLnkRemove            = 0x00000800
+	SectionLnkCOMDAT            = 0x00001000
+	SectionGPRel                = 0x00008000
+	SectionMemPurgeable         = 0x00020000
+	SectionMemLocked            = 0x00040000
+	SectionMemPreload           = 0x00080000
+	SectionAlign1Bytes          = 0x00100000
+	SectionAlign2Bytes          = 0x00200000
+	SectionAlign4Bytes          = 0x00300000
+	SectionAlign8Bytes          = 0x00400000
+	SectionAlign16Bytes         = 0x00500000
+	SectionAlign32Bytes         = 0x00600000
+	SectionAlign64Bytes         = 0x00700000
+	SectionAlign128Bytes        = 0x00800000
+	SectionAlign256Bytes        = 0x00900000
+	SectionAlign512Bytes        = 0x00A00000
+	SectionAlign1024Bytes       = 0x00B00000
+	SectionAlign2048Bytes       = 0x00C00000
+	SectionAlign4096Bytes       = 0x00D00000
+	SectionAlign8192Bytes       = 0x00E00000
+	SectionLnkNRelocOvfl        = 0x01000000
+	SectionMemDiscardable       = 0x02000000
+	SectionMemNotCached         = 0x04000000
+	SectionMemNotPaged          = 0x08000000
+	SectionMemShared            = 0x10000000
+	SectionMemExecute           = 0x20000000
+	SectionMemRead              = 0x40000000
+	SectionMemWrite             = 0x80000000
+)
+const (
+	VersionFixedInfoSignature uint32 = 0xFEEF04BD
+	VersionValueBinary uint16 = 0
+	VersionValueText uint16 = 1
+)
+const (
+	MaxVersionPayloadBytes = MaxResourcePayloadBytes
+	MaxVersionNodes = 4096
+	MaxVersionTables = 256
+	MaxVersionStrings = 4096
+	MaxVersionTranslations = 1024
+	MaxVersionNameUnits = 2048
+	MaxVersionValueUnits = 32768
+	MaxVersionOutputBytes = 4 << 20
+)
+const DelayImportAttrRVA uint32 = 1
+const MaxAuthenticodeDigestBytes = 256 << 20
+const MaxAuthenticodeVerifyOps = 512
+const MaxCheckSumBytes = MaxAuthenticodeDigestBytes
+const MaxExceptionEntries = 65536
+const MaxLoadConfigBytes = 4096
+const MaxOverlayBytes = MaxAuthenticodeDigestBytes
+const MaxSectionNameBytes = 256
+const MaxSections = 256
+const MaxTLSCallbacks = 1024
+var (
+	ErrInvalidAuthenticode = errors.New("invalid authenticode metadata")
+	ErrAuthenticodeLimit = errors.New("authenticode parser limit exceeded")
+)
+var (
+	OIDSignedData            = asn1.ObjectIdentifier{1, 2, 840, 113549, 1, 7, 2}
+	OIDContentType           = asn1.ObjectIdentifier{1, 2, 840, 113549, 1, 9, 3}
+	OIDMessageDigest         = asn1.ObjectIdentifier{1, 2, 840, 113549, 1, 9, 4}
+	OIDSigningTime           = asn1.ObjectIdentifier{1, 2, 840, 113549, 1, 9, 5}
+	OIDCountersignature      = asn1.ObjectIdentifier{1, 2, 840, 113549, 1, 9, 6}
+	OIDTSTInfo               = asn1.ObjectIdentifier{1, 2, 840, 113549, 1, 9, 16, 1, 4}
+	OIDRFC3161TimeStampToken = asn1.ObjectIdentifier{1, 2, 840, 113549, 1, 9, 16, 2, 14}
+	OIDSpcIndirectDataContent = asn1.ObjectIdentifier{1, 3, 6, 1, 4, 1, 311, 2, 1, 4}
+	OIDSpcSpOpusInfo          = asn1.ObjectIdentifier{1, 3, 6, 1, 4, 1, 311, 2, 1, 12}
+	OIDSpcPEImageData         = asn1.ObjectIdentifier{1, 3, 6, 1, 4, 1, 311, 2, 1, 15}
+	OIDNestedSignature        = asn1.ObjectIdentifier{1, 3, 6, 1, 4, 1, 311, 2, 4, 1}
+	OIDAuthenticodeTimestamp  = asn1.ObjectIdentifier{1, 3, 6, 1, 4, 1, 311, 3, 3, 1}
+)
+var (
+	ErrInvalidBaseReloc = errors.New("invalid base relocation metadata")
+	ErrBaseRelocLimit = errors.New("base relocation parser limit exceeded")
+)
+var (
+	ErrInvalidCertificate = errors.New("invalid certificate metadata")
+	ErrCertificateLimit = errors.New("certificate parser limit exceeded")
+)
+var (
+	ErrInvalidCLR = errors.New("invalid CLR metadata")
+	ErrCLRLimit = errors.New("CLR parser limit exceeded")
+)
+var (
+	ErrInvalidDebug = errors.New("invalid debug directory metadata")
+	ErrDebugLimit = errors.New("debug directory parser limit exceeded")
+)
+var (
+	ErrInvalidDelayImport = errors.New("invalid delayed import metadata")
+	ErrDelayImportLimit = errors.New("delayed import parser limit exceeded")
+)
+var (
+	ErrInvalidException = errors.New("invalid exception directory metadata")
+	ErrExceptionLimit = errors.New("exception directory parser limit exceeded")
+)
+var (
+	ErrInvalidExport = errors.New("invalid export metadata")
+	ErrExportLimit = errors.New("export parser limit exceeded")
+)
+var (
+	ErrNotPE = errors.New("not a valid PE binary")
+	ErrShortDOS = errors.New("file too short for DOS header")
+	ErrInvalidMagic = errors.New("invalid PE signature")
+	ErrInvalidHeader = errors.New("invalid PE header")
+)
+var (
+	ErrInvalidImport = errors.New("invalid import metadata")
+	ErrImportLimit = errors.New("import parser limit exceeded")
+)
+var (
+	ErrInvalidLoadConfig = errors.New("invalid load config metadata")
+	ErrLoadConfigLimit = errors.New("load config parser limit exceeded")
+)
+var (
+	ErrOutOfBounds = errors.New("read out of bounds")
+	ErrIntegerOverflow = errors.New("integer overflow in offset arithmetic")
+	ErrUnterminatedString = errors.New("unterminated string")
+)
+var (
+	ErrInvalidResource = errors.New("invalid resource metadata")
+	ErrResourceLimit = errors.New("resource parser limit exceeded")
+)
+var (
+	ErrInvalidRichHeader = errors.New("invalid rich header metadata")
+	ErrRichHeaderLimit = errors.New("rich header parser limit exceeded")
+)
+var (
+	ErrInvalidTLS = errors.New("invalid TLS directory metadata")
+	ErrTLSLimit = errors.New("TLS directory parser limit exceeded")
+)
+var (
+	ErrInvalidVersionInfo = errors.New("invalid version info metadata")
+	ErrVersionInfoLimit = errors.New("version info parser limit exceeded")
+)
+var ErrNoImports = errors.New("image has no standard imports")
+var ErrReaderAtLimit = errors.New("reader-at budget exceeded")
+var ErrSectionLimit = errors.New("section count exceeds parser limit")
+var ErrUnsupportedDigestAlgorithm = errors.New("unsupported authenticode digest algorithm")
+func CertificateSerialBytes(cert *x509.Certificate) ([]byte, error)
+func DelayAwareImphash(imports []ImportLibrary, delayImports []DelayImportLibrary) (string, bool)
+func Imphash(libraries []ImportLibrary) (string, bool)
+func ShannonEntropy(data []byte) float64
+type AuthenticodeAttribute struct {
+	Type   asn1.ObjectIdentifier
+	Values [][]byte
+	Raw    []byte
+}
+type AuthenticodeCMSVerification struct {
+	Status             AuthenticodeVerificationStatus
+	DigestAlgorithm    crypto.Hash
+	SignatureAlgorithm x509.SignatureAlgorithm
+	Reason             string
+}
+type AuthenticodeCheck struct {
+	Status AuthenticodeVerificationStatus
+	Reason string
+}
+type AuthenticodeDigestRange struct {
+	Offset int64
+	Length int64
+}
+type AuthenticodeDigestVerification struct {
+	Status       AuthenticodeVerificationStatus
+	Algorithm    crypto.Hash
+	AlgorithmOID asn1.ObjectIdentifier
+	Expected     []byte
+	Computed     []byte
+	Reason       string
+}
+type AuthenticodeIndirectData struct {
+	DataTypeOID     asn1.ObjectIdentifier
+	DigestAlgorithm pkix.AlgorithmIdentifier
+	Digest          []byte
+	RawContent      []byte
+}
+type AuthenticodeOpusInfo struct {
+	ProgramName string
+	MoreInfoURL string
+}
+type AuthenticodeSignature struct {
+	RecordOffset         uint32
+	NestedDepth          int
+	TrailingPaddingBytes int
+	Version              int
+	ContentType          asn1.ObjectIdentifier
+	DigestAlgorithms     []pkix.AlgorithmIdentifier
+	IndirectData         *AuthenticodeIndirectData
+	Content              []byte
+	Certificates         []*x509.Certificate
+	CRLs                 []*x509.RevocationList
+	Signers              []AuthenticodeSigner
+}
+func ParseAuthenticodeSignatures(rawPKCS7 []byte) ([]AuthenticodeSignature, error)
+type AuthenticodeSignatureVerification struct {
+	SignatureIndex int
+	RecordOffset   uint32
+	NestedDepth    int
+	Digest         AuthenticodeDigestVerification
+	Padding        AuthenticodeCheck
+	Signers        []AuthenticodeSignerVerification
+}
+type AuthenticodeSigner struct {
+	Version                    int
+	IssuerRaw                  []byte
+	SerialNumber               *big.Int
+	SerialBytes                []byte
+	SubjectKeyID               []byte
+	DigestAlgorithm            pkix.AlgorithmIdentifier
+	SignatureAlgorithm         pkix.AlgorithmIdentifier
+	Signature                  []byte
+	HasSigningTime             bool
+	SigningTime                time.Time
+	MessageDigest              []byte
+	OpusInfo                   *AuthenticodeOpusInfo
+	RawAuthenticatedAttributes []byte
+	AuthenticatedAttributes    []AuthenticodeAttribute
+	UnauthenticatedAttributes  []AuthenticodeAttribute
+	Timestamps                 []AuthenticodeTimestamp
+}
+type AuthenticodeSignerVerification struct {
+	SignerIndex       int
+	SignerCertificate *x509.Certificate
+	Binding           AuthenticodeCheck
+	CMS               AuthenticodeCMSVerification
+	ValidityTime      time.Time
+	SignerValidity    AuthenticodeCheck
+	Timestamps        []AuthenticodeTimestampVerification
+	Trust             AuthenticodeTrustVerification
+	Revocation        AuthenticodeCheck
+}
+type AuthenticodeTimestamp struct {
+	Kind            AuthenticodeTimestampKind
+	HasSigningTime  bool
+	SigningTime     time.Time
+	Policy          asn1.ObjectIdentifier
+	DigestAlgorithm pkix.AlgorithmIdentifier
+	Digest          []byte
+	SerialNumber    *big.Int
+	Certificates    []*x509.Certificate
+	Signers         []AuthenticodeSigner
+	Raw             []byte
+}
+type AuthenticodeTimestampKind int
+const (
+	AuthenticodeTimestampPKCS9 AuthenticodeTimestampKind = iota + 1
+	AuthenticodeTimestampRFC3161
+)
+type AuthenticodeTimestampVerification struct {
+	TimestampIndex int
+	Kind           AuthenticodeTimestampKind
+	SigningTime    time.Time
+	TSACertificate *x509.Certificate
+	Imprint        AuthenticodeCheck
+	CMS            AuthenticodeCMSVerification
+	ValidityBounds AuthenticodeCheck
+	Trust          AuthenticodeTrustVerification
+}
+type AuthenticodeTrustVerification struct {
+	Status AuthenticodeVerificationStatus
+	Chains [][]*x509.Certificate
+	Reason string
+}
+type AuthenticodeVerification struct {
+	Signatures []AuthenticodeSignatureVerification
+}
+type AuthenticodeVerificationStatus uint8
+const (
+	AuthenticodeStatusUnchecked AuthenticodeVerificationStatus = iota
+	AuthenticodeStatusValid
+	AuthenticodeStatusInvalid
+	AuthenticodeStatusUnsupported
+)
+func (s AuthenticodeVerificationStatus) String() string
+type AuthenticodeVerifyOptions struct {
+	Roots *x509.CertPool
+	TimestampRoots *x509.CertPool
+	Intermediates *x509.CertPool
+	CRLs []*x509.RevocationList
+	VerificationTime time.Time
+	UseCurrentTime bool
+	SkipImageDigest bool
+	StrictPadding bool
+	KeyUsages []x509.ExtKeyUsage
+	TimestampKeyUsages []x509.ExtKeyUsage
+	MaxVerifyOps int
+}
+type BaseRelocBlock struct {
+	PageRVA     uint32
+	BlockSize   uint32
+	EntryCount  int
+	ActiveCount int
+}
+type BaseRelocDirectory struct {
+	Blocks        []BaseRelocBlock
+	TotalEntries  int
+	ActiveEntries int
+}
+type CLRHeader struct {
+	CB                      uint32
+	MajorRuntimeVersion     uint16
+	MinorRuntimeVersion     uint16
+	MetaData                DataDirectory
+	Flags                   uint32
+	EntryPointTokenOrRVA    uint32
+	Resources               DataDirectory
+	StrongNameSignature     DataDirectory
+	CodeManagerTable        DataDirectory
+	VTableFixups            DataDirectory
+	ExportAddressTableJumps DataDirectory
+	ManagedNativeHeader     DataDirectory
+	HasMetadata   bool
+	MetadataMajor uint16
+	MetadataMinor uint16
+	VersionString string
+	MetadataFlags uint16
+	Streams       []CLRStreamHeader
+}
+type CLRStreamHeader struct {
+	Offset uint32
+	Size   uint32
+	Name   string
+}
+type CertificateRecord struct {
+	Offset         uint32
+	Length         uint32
+	Revision       uint16
+	Type           uint16
+	PaddingNonZero bool
+}
+type CodeViewGUID struct {
+	Data1 uint32
+	Data2 uint16
+	Data3 uint16
+	Data4 [8]byte
+}
+func (g CodeViewGUID) Bytes() [16]byte
+func (g CodeViewGUID) String() string
+type CodeViewRecord struct {
+	Signature     uint32
+	GUID          CodeViewGUID
+	NB10Offset    uint32
+	NB10Signature uint32
+	Age           uint32
+	PDBPath       []byte
+}
+type DOSHeader struct {
+	Magic                 uint16
+	Cblp                  uint16
+	Cp                    uint16
+	Crlc                  uint16
+	Cparhdr               uint16
+	Minalloc              uint16
+	Maxalloc              uint16
+	Ss                    uint16
+	Sp                    uint16
+	Csum                  uint16
+	Ip                    uint16
+	Cs                    uint16
+	Lfarlc                uint16
+	Ovno                  uint16
+	Res                   [4]uint16
+	Oemid                 uint16
+	Oeminfo               uint16
+	Res2                  [10]uint16
+	AddressOfNewEXEHeader uint32
+}
+type DataDirectory struct {
+	VirtualAddress uint32
+	Size           uint32
+}
+type DebugEntry struct {
+	Characteristics  uint32
+	TimeDateStamp    uint32
+	MajorVersion     uint16
+	MinorVersion     uint16
+	Type             uint32
+	SizeOfData       uint32
+	AddressOfRawData uint32
+	PointerToRawData uint32
+	CodeView         *CodeViewRecord
+}
+type DelayImportLibrary struct {
+	Attributes                 uint32
+	DLL                        string
+	DLLNameRVA                 uint32
+	ModuleHandleRVA            uint32
+	ImportAddressTableRVA      uint32
+	ImportNameTableRVA         uint32
+	BoundImportAddressTableRVA uint32
+	UnloadInformationTableRVA  uint32
+	TimeDateStamp              uint32
+	Symbols                    []ImportSymbol
+}
+type ExportDirectory struct {
+	DLL string
+	DLLNameRVA      uint32
+	Characteristics uint32
+	TimeDateStamp   uint32
+	MajorVersion    uint16
+	MinorVersion    uint16
+	OrdinalBase     uint32
+	Symbols         []ExportSymbol
+}
+type ExportSymbol struct {
+	Ordinal   uint32
+	RVA       uint32
+	Names     []string
+	Forwarder string
+	Forwarded bool
+}
+type File struct {
+	DOSHeader      DOSHeader
+	FileHeader     FileHeader
+	OptionalHeader OptionalHeader
+	Sections       []Section
+}
+func New(data []byte) (*File, error)
+func NewFromReaderAt(r io.ReaderAt, size int64) (*File, error)
+func NewWithLength(data []byte, fileSize int64) (*File, error)
+func Open(filename string) (*File, error)
+func (f *File) AuthenticodeDigest(data []byte, alg crypto.Hash) ([]byte, error)
+func (f *File) AuthenticodeDigestRanges(data []byte) ([]AuthenticodeDigestRange, error)
+func (f *File) AuthenticodeDigests(data []byte, algs ...crypto.Hash) ([][]byte, error)
+func (f *File) AuthenticodeSignatures(data []byte) ([]AuthenticodeSignature, error)
+func (f *File) BaseRelocs(data []byte) (*BaseRelocDirectory, error)
+func (f *File) CLR(data []byte) (*CLRHeader, error)
+func (f *File) CertificatePayload(data []byte, record CertificateRecord) ([]byte, error)
+func (f *File) Certificates(data []byte) ([]CertificateRecord, error)
+func (f *File) CertificatesFromReaderAt(r io.ReaderAt) ([]CertificateRecord, error)
+func (f *File) ComputeCheckSum(data []byte) (uint32, error)
+func (f *File) Debug(data []byte) ([]DebugEntry, error)
+func (f *File) DeclaredExtent() (uint64, bool)
+func (f *File) DelayAwareImphash(data []byte) (string, error)
+func (f *File) DelayImports(data []byte) ([]DelayImportLibrary, error)
+func (f *File) Exceptions(data []byte) ([]RuntimeFunction, error)
+func (f *File) Exports(data []byte) (*ExportDirectory, error)
+func (f *File) ExportsFromReaderAt(r io.ReaderAt) (*ExportDirectory, error)
+func (f *File) FileSize() int64
+func (f *File) HasOverlappingSections() bool
+func (f *File) Imphash(data []byte) (string, error)
+func (f *File) Imports(data []byte) ([]ImportLibrary, error)
+func (f *File) ImportsFromReaderAt(r io.ReaderAt) ([]ImportLibrary, error)
+func (f *File) InputTruncated() bool
+func (f *File) Is32Bit() bool
+func (f *File) Is64Bit() bool
+func (f *File) IsDLL() bool
+func (f *File) LayoutAnomalies() LayoutAnomalies
+func (f *File) LoadConfig(data []byte) (*LoadConfigDirectory, error)
+func (f *File) NumberOfSections() int
+func (f *File) OffsetToRVA(offset uint32) (uint32, bool)
+func (f *File) Overlay(data []byte) ([]byte, bool, error)
+func (f *File) OverlayEntropy(data []byte) (float64, bool, error)
+func (f *File) OverlayOffset() (int64, bool)
+func (f *File) RVAToOffset(rva uint32) (uint32, bool)
+func (f *File) ResourcePayload(data []byte, record ResourceRecord) ([]byte, error)
+func (f *File) Resources(data []byte) (*ResourceDirectory, error)
+func (f *File) RichHeader(data []byte) (*RichHeader, error)
+func (f *File) SectionByName(name string) *Section
+func (f *File) SectionEntropy(data []byte, index int) (float64, error)
+func (f *File) TLS(data []byte) (*TLSDirectory, error)
+func (f *File) VerifyAuthenticode(data []byte, opts AuthenticodeVerifyOptions) (AuthenticodeVerification, error)
+func (f *File) VerifyAuthenticodeSignatures(data []byte, sigs []AuthenticodeSignature, opts AuthenticodeVerifyOptions) (AuthenticodeVerification, error)
+func (f *File) VerifyCheckSum(data []byte) (bool, error)
+type FileHeader struct {
+	Machine              uint16
+	NumberOfSections     uint16
+	TimeDateStamp        uint32
+	PointerToSymbolTable uint32
+	NumberOfSymbols      uint32
+	SizeOfOptionalHeader uint16
+	Characteristics      uint16
+}
+type FixedFileInfo struct {
+	Signature        uint32
+	StrucVersion     uint32
+	FileVersionMS    uint32
+	FileVersionLS    uint32
+	ProductVersionMS uint32
+	ProductVersionLS uint32
+	FileFlagsMask    uint32
+	FileFlags        uint32
+	FileOS           uint32
+	FileType         uint32
+	FileSubtype      uint32
+	FileDateMS       uint32
+	FileDateLS       uint32
+}
+type ImportLibrary struct {
+	DLL     string
+	Symbols []ImportSymbol
+}
+type ImportSymbol struct {
+	Name       string
+	Hint       uint16
+	Ordinal    uint16
+	ByOrdinal  bool
+	IATSlotRVA uint32
+	HasIATSlot bool
+}
+type LayoutAnomalies struct {
+	UnalignedPEHeader     bool
+	RawSectionOverlap     bool
+	VirtualSectionOverlap bool
+	SectionHeaderOverlap  bool
+}
+func (a LayoutAnomalies) Any() bool
+type LoadConfigDirectory struct {
+	Size                           uint32
+	TimeDateStamp                  uint32
+	MajorVersion                   uint16
+	MinorVersion                   uint16
+	GlobalFlagsClear               uint32
+	GlobalFlagsSet                 uint32
+	CriticalSectionDefaultTimeout  uint32
+	SecurityCookie                 uint64
+	SEHandlerTable                 uint64
+	SEHandlerCount                 uint64
+	GuardCFCheckFunctionPointer    uint64
+	GuardCFDispatchFunctionPointer uint64
+	GuardCFFunctionTable           uint64
+	GuardCFFunctionCount           uint64
+	GuardFlags                     uint32
+	CHPEMetadataPointer            uint64
+}
+func (l *LoadConfigDirectory) HasCHPE() bool
+func (l *LoadConfigDirectory) HasGuardCF() bool
+func (l *LoadConfigDirectory) HasSafeSEH() bool
+type OptionalHeader struct {
+	Magic                       uint16
+	MajorLinkerVersion          uint8
+	MinorLinkerVersion          uint8
+	SizeOfCode                  uint32
+	SizeOfInitializedData       uint32
+	SizeOfUninitializedData     uint32
+	AddressOfEntryPoint         uint32
+	BaseOfCode                  uint32
+	BaseOfData                  uint32
+	ImageBase                   uint64
+	SectionAlignment            uint32
+	FileAlignment               uint32
+	MajorOperatingSystemVersion uint16
+	MinorOperatingSystemVersion uint16
+	MajorImageVersion           uint16
+	MinorImageVersion           uint16
+	MajorSubsystemVersion       uint16
+	MinorSubsystemVersion       uint16
+	Win32VersionValue           uint32
+	SizeOfImage                 uint32
+	SizeOfHeaders               uint32
+	CheckSum                    uint32
+	Subsystem                   uint16
+	DllCharacteristics          uint16
+	SizeOfStackReserve          uint64
+	SizeOfStackCommit           uint64
+	SizeOfHeapReserve           uint64
+	SizeOfHeapCommit            uint64
+	LoaderFlags                 uint32
+	NumberOfRvaAndSizes         uint32
+	DataDirectories             [NumberOfDataDirectories]DataDirectory
+}
+type ResourceComponent struct {
+	Name  string
+	ID    uint32
+	Named bool
+}
+type ResourceDirectory struct {
+	Characteristics      uint32
+	TimeDateStamp        uint32
+	MajorVersion         uint16
+	MinorVersion         uint16
+	NumberOfNamedEntries uint16
+	NumberOfIDEntries    uint16
+	Records              []ResourceRecord
+}
+type ResourceRecord struct {
+	Path     []ResourceComponent
+	DataRVA  uint32
+	Size     uint32
+	CodePage uint32
+	Reserved uint32
+}
+type RichEntry struct {
+	ToolID  uint16
+	Version uint16
+	Count   uint32
+}
+type RichHeader struct {
+	Offset           int64
+	Length           int64
+	RichOffset       int64
+	Key              uint32
+	ComputedChecksum uint32
+	ChecksumValid    bool
+	PaddingNonZero   bool
+	RawData          []byte
+	ClearData        []byte
+	Entries          []RichEntry
+}
+func (r *RichHeader) MD5() string
+type RuntimeFunction struct {
+	BeginAddress uint32
+	EndAddress   uint32
+	UnwindData   uint32
+}
+type SafeReader struct {
+}
+func NewSafeReader(data []byte) *SafeReader
+func (r *SafeReader) CheckBounds(offset int64, length int64) bool
+func (r *SafeReader) ReadASCIIZ(offset int64, maxLen int64) (string, error)
+func (r *SafeReader) ReadUint16(offset int64) (uint16, error)
+func (r *SafeReader) ReadUint32(offset int64) (uint32, error)
+func (r *SafeReader) ReadUint64(offset int64) (uint64, error)
+func (r *SafeReader) ReadUint8(offset int64) (uint8, error)
+func (r *SafeReader) Size() int64
+func (r *SafeReader) Slice(offset int64, length int64) ([]byte, error)
+type Section struct {
+	SectionHeader
+	Index int
+}
+type SectionHeader struct {
+	Name                 string
+	VirtualSize          uint32
+	VirtualAddress       uint32
+	SizeOfRawData        uint32
+	PointerToRawData     uint32
+	PointerToRelocations uint32
+	PointerToLinenumbers uint32
+	NumberOfRelocations  uint16
+	NumberOfLinenumbers  uint16
+	Characteristics      uint32
+}
+type TLSDirectory struct {
+	StartAddressOfRawData uint64
+	EndAddressOfRawData   uint64
+	AddressOfIndex        uint64
+	AddressOfCallBacks    uint64
+	SizeOfZeroFill        uint32
+	Characteristics       uint32
+	Callbacks             []uint64
+}
+type VersionBlock struct {
+	Key       string
+	Type      uint16
+	RawValue  []byte
+	RawRemain []byte
+}
+type VersionInfo struct {
+	Key           string
+	Type          uint16
+	HasFixedInfo  bool
+	FixedInfo     FixedFileInfo
+	StringTables  []VersionStringTable
+	Vars          []VersionVar
+	Translations  []VersionTranslation
+	UnknownBlocks []VersionBlock
+}
+func ParseVersionInfo(payload []byte) (*VersionInfo, error)
+type VersionString struct {
+	Key   string
+	Value string
+}
+type VersionStringTable struct {
+	Key     string
+	Entries []VersionString
+}
+type VersionTranslation struct {
+	LanguageID uint16
+	CodePage   uint16
+}
+type VersionVar struct {
+	Key          string
+	Type         uint16
+	Translations []VersionTranslation
+	RawValue     []byte
+}

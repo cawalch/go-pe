@@ -2,16 +2,36 @@ version: "2"
 
 linters:
   enable:
+    - depguard
     - errcheck
     - errorlint
+    - exhaustive
+    - godoclint
     - govet
     - ineffassign
     - intrange
+    - nilerr
     - perfsprint
     - revive
     - staticcheck
+    - unconvert
+    - unparam
     - unused
   settings:
+    depguard:
+      rules:
+        stdlib:
+          # go-pe ships with zero third-party dependencies (go.mod), so only the
+          # standard library and this module's own packages may be imported.
+          list-mode: strict
+          allow:
+            - $gostd
+            - github.com/cawalch/go-pe
+    exhaustive:
+      # A default case is how this package handles values outside a subset, such
+      # as the crypto.Hash algorithms it can't map to a signature algorithm.
+      # Switches that omit a default stay checked against their whole set.
+      default-signifies-exhaustive: true
     revive:
       rules:
         - name: redefines-builtin-id
