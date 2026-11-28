@@ -217,6 +217,32 @@ func ParseVersionInfo(payload []byte) (*VersionInfo, error) {
 	return out, nil
 }
 
+// VersionInfo decodes the version resource in data using the first RT_VERSION
+// leaf ([RTVersion]) found in [File.Resources]'s depth-first pre-order
+// traversal. It applies no language or code-page selection beyond that rule.
+//
+// Pass the original file bytes used by [New]. A missing resource directory, or
+// a directory without an RT_VERSION leaf, returns nil, nil, like the other
+// directory readers. Traversal, payload, and decoding errors are returned
+// unchanged.
+func (f *File) VersionInfo(data []byte) (*VersionInfo, error) {
+	dir, err := f.Resources(data)
+	if err != nil || dir == nil {
+		return nil, err
+	}
+	for _, record := range dir.Records {
+		if len(record.Path) == 0 || record.Path[0].Named || record.Path[0].ID != RTVersion {
+			continue
+		}
+		payload, err := f.ResourcePayload(data, record)
+		if err != nil {
+			return nil, err
+		}
+		return ParseVersionInfo(payload)
+	}
+	return nil, nil
+}
+
 type versionParser struct {
 	data         []byte
 	nodes        int

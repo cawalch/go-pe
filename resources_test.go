@@ -356,3 +356,40 @@ func TestResourcesInvalidFileState(t *testing.T) {
 		t.Fatalf("tooManySecs.ResourcePayload = (%v, %v), want (nil, ErrSectionLimit)", buf, err)
 	}
 }
+
+func TestResourceTypeIDConstants(t *testing.T) {
+	// Pinned Winuser.h MAKEINTRESOURCE identifiers. 13, 15, 18, and 25 are
+	// unused, and the group types are their base type plus 11.
+	cases := []struct {
+		name string
+		got  uint32
+		want uint32
+	}{
+		{"RTCursor", pe.RTCursor, 1},
+		{"RTBitmap", pe.RTBitmap, 2},
+		{"RTIcon", pe.RTIcon, 3},
+		{"RTMenu", pe.RTMenu, 4},
+		{"RTDialog", pe.RTDialog, 5},
+		{"RTString", pe.RTString, 6},
+		{"RTFontDir", pe.RTFontDir, 7},
+		{"RTFont", pe.RTFont, 8},
+		{"RTAccelerator", pe.RTAccelerator, 9},
+		{"RTRCData", pe.RTRCData, 10},
+		{"RTMessageTable", pe.RTMessageTable, 11},
+		{"RTGroupCursor", pe.RTGroupCursor, 12},
+		{"RTGroupIcon", pe.RTGroupIcon, 14},
+		{"RTVersion", pe.RTVersion, 16},
+		{"RTDialogInclude", pe.RTDialogInclude, 17},
+		{"RTPlugPlay", pe.RTPlugPlay, 19},
+		{"RTVxd", pe.RTVxd, 20},
+		{"RTAniCursor", pe.RTAniCursor, 21},
+		{"RTAniIcon", pe.RTAniIcon, 22},
+		{"RTHtml", pe.RTHtml, 23},
+		{"RTManifest", pe.RTManifest, 24},
+	}
+	for _, tc := range cases {
+		if tc.got != tc.want {
+			t.Errorf("%s = %d, want %d", tc.name, tc.got, tc.want)
+		}
+	}
+}

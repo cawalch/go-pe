@@ -132,11 +132,12 @@ for individual types and methods.
 
 | Task | API | Details |
 | --- | --- | --- |
+| Probe whether bytes start with a PE image | `IsPE` | [API reference](https://pkg.go.dev/github.com/cawalch/go-pe#IsPE) |
 | Read standard imports and compute import hashes | `File.Imports`, `File.Imphash`, `Imphash`, `File.DelayAwareImphash`† | [Standard imports](docs/parsing.md#read-standard-imports) |
 | Read load configuration and base relocations | `File.LoadConfig`†, `File.BaseRelocs`† | [Parsing guide](docs/parsing.md#load-configuration-and-base-relocations) |
 | Read delayed imports | `File.DelayImports` | [Delayed imports](docs/parsing.md#read-delayed-imports) |
 | Read exports and forwarders | `File.Exports` | [Exports](docs/parsing.md#read-standard-exports) |
-| Read resources and version information | `File.Resources`, `File.ResourcePayload`, `ParseVersionInfo` | [Version information](docs/parsing.md#parse-version-information-resources) |
+| Read resources and version information | `File.Resources`, `File.ResourcePayload`, `File.VersionInfo`, `ParseVersionInfo` | [Version information](docs/parsing.md#parse-version-information-resources) |
 | Decode Rich headers | `File.RichHeader`, `RichHeader.MD5`† | [Rich headers](docs/parsing.md#decode-rich-headers) |
 | Read TLS, CLR (.NET), and exception directories | `File.TLS`†, `File.CLR`†, `File.Exceptions`† | [Parsing guide](docs/parsing.md#additional-directories-and-entropy) |
 | Measure section and overlay entropy | `ShannonEntropy`†, `File.SectionEntropy`†, `File.OverlayEntropy`† | [Parsing guide](docs/parsing.md#additional-directories-and-entropy) |

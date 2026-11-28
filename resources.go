@@ -46,6 +46,33 @@ var (
 	ErrResourceLimit = errors.New("resource parser limit exceeded")
 )
 
+// Predefined resource type identifiers (RT_* in Winuser.h). Use them as the ID
+// of the first [ResourceComponent] when Named is false. RTGroupCursor and
+// RTGroupIcon are their base types plus 11.
+const (
+	RTCursor        = 1  // RT_CURSOR
+	RTBitmap        = 2  // RT_BITMAP
+	RTIcon          = 3  // RT_ICON
+	RTMenu          = 4  // RT_MENU
+	RTDialog        = 5  // RT_DIALOG
+	RTString        = 6  // RT_STRING
+	RTFontDir       = 7  // RT_FONTDIR
+	RTFont          = 8  // RT_FONT
+	RTAccelerator   = 9  // RT_ACCELERATOR
+	RTRCData        = 10 // RT_RCDATA
+	RTMessageTable  = 11 // RT_MESSAGETABLE
+	RTGroupCursor   = 12 // RT_GROUP_CURSOR
+	RTGroupIcon     = 14 // RT_GROUP_ICON
+	RTVersion       = 16 // RT_VERSION
+	RTDialogInclude = 17 // RT_DIALOGINCLUDE
+	RTPlugPlay      = 19 // RT_PLUGPLAY
+	RTVxd           = 20 // RT_VXD
+	RTAniCursor     = 21 // RT_ANICURSOR
+	RTAniIcon       = 22 // RT_ANIICON
+	RTHtml          = 23 // RT_HTML
+	RTManifest      = 24 // RT_MANIFEST
+)
+
 const (
 	resourceDirectoryHeaderSize = 16
 	resourceDirectoryEntrySize  = 8

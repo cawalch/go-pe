@@ -2,6 +2,7 @@ package pe
 
 import (
 	"bytes"
+	"encoding/binary"
 	"fmt"
 	"math"
 	"os"
@@ -9,6 +10,10 @@ import (
 
 // MaxOverlayBytes limits the maximum trailing overlay slice copied by [File.Overlay].
 const MaxOverlayBytes = MaxAuthenticodeDigestBytes
+
+// dosLFanewOffset is the fixed DOS header offset of e_lfanew, which holds the
+// file offset of the PE signature.
+const dosLFanewOffset = 0x3c
 
 // File contains a snapshot of a PE image's headers and sections.
 // If you don't modify its exported fields, you can read a File concurrently.
@@ -116,6 +121,32 @@ func NewWithLength(data []byte, fileSize int64) (*File, error) {
 		Sections:       sections,
 		fileSize:       fileSize,
 	}, nil
+}
+
+// IsPE reports whether data begins with a PE/COFF image: an MZ header, an
+// e_lfanew that clears the DOS header, the PE\0\0 signature, and a PE32 or
+// PE32+ optional header magic. A bare COFF object, a ROM image, and a truncated
+// or out-of-range header layout all return false.
+//
+// IsPE is a triage probe, not a parser: it reads no other fields, allocates
+// nothing, never panics on adversarial input, and doesn't prove the image is
+// complete or loadable. Use [New] to parse headers.
+func IsPE(data []byte) bool {
+	// Keep every offset derived from untrusted e_lfanew in int64 so a hostile
+	// value can't wrap on 32-bit builds.
+	if len(data) < dosLFanewOffset+4 || binary.LittleEndian.Uint16(data) != DOSMagic {
+		return false
+	}
+	peOffset := int64(binary.LittleEndian.Uint32(data[dosLFanewOffset:]))
+	// Four signature bytes, a 20-byte COFF header, and a 2-byte optional magic.
+	if peOffset < dosHeaderSize || peOffset+26 > int64(len(data)) {
+		return false
+	}
+	if binary.LittleEndian.Uint32(data[peOffset:]) != PEMagic {
+		return false
+	}
+	magic := binary.LittleEndian.Uint16(data[peOffset+24:])
+	return magic == OptionalHeaderMagicPE32 || magic == OptionalHeaderMagicPE32P
 }
 
 // FileSize returns the byte length recorded by [New] or [NewWithLength] (or 0
