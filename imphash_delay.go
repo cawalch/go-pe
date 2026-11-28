@@ -6,30 +6,10 @@ package pe
 func DelayAwareImphash(imports []ImportLibrary, delayImports []DelayImportLibrary) (string, bool) {
 	b := newImphashBuilder()
 	for i := range imports {
-		lib := &imports[i]
-		dll := imphashCString(lib.DLL)
-		libName := imphashLibraryName(dll)
-		for j := range lib.Symbols {
-			sym := &lib.Symbols[j]
-			funcName := imphashCString(sym.Name)
-			if sym.ByOrdinal {
-				funcName = imphashOrdinalName(dll, sym.Ordinal)
-			}
-			b.add(libName, funcName)
-		}
+		b.addLibrary(imphashCString(imports[i].DLL), imports[i].Symbols)
 	}
 	for i := range delayImports {
-		lib := &delayImports[i]
-		dll := imphashCString(lib.DLL)
-		libName := imphashLibraryName(dll)
-		for j := range lib.Symbols {
-			sym := &lib.Symbols[j]
-			funcName := imphashCString(sym.Name)
-			if sym.ByOrdinal {
-				funcName = imphashOrdinalName(dll, sym.Ordinal)
-			}
-			b.add(libName, funcName)
-		}
+		b.addLibrary(imphashCString(delayImports[i].DLL), delayImports[i].Symbols)
 	}
 	if b.first {
 		return "", false
