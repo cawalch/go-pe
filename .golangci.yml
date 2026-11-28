@@ -12,6 +12,7 @@ linters:
     - perfsprint
     - revive
     - staticcheck
+    - unparam
     - unused
   settings:
     exhaustive:
