@@ -2,6 +2,7 @@ package pe_test
 
 import (
 	"encoding/binary"
+	"errors"
 	"testing"
 
 	"github.com/cawalch/go-pe"
@@ -50,6 +51,12 @@ func FuzzBaseRelocs(f *testing.F) {
 		}
 		relocs, err := parsed.BaseRelocs(data)
 		if err != nil {
+			// Errors must classify with the documented sentinels (docs/parsing.md).
+			if !errors.Is(err, pe.ErrInvalidBaseReloc) && !errors.Is(err, pe.ErrBaseRelocLimit) &&
+				!errors.Is(err, pe.ErrOutOfBounds) && !errors.Is(err, pe.ErrIntegerOverflow) &&
+				!errors.Is(err, pe.ErrInvalidHeader) && !errors.Is(err, pe.ErrSectionLimit) {
+				t.Fatalf("BaseRelocs returned undocumented error class: %v", err)
+			}
 			if relocs != nil {
 				t.Fatalf("BaseRelocs returned non-nil directory with error %v", err)
 			}

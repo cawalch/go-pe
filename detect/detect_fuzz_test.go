@@ -2,6 +2,7 @@ package detect_test
 
 import (
 	"bytes"
+	"errors"
 	"reflect"
 	"slices"
 	"strings"
@@ -11,6 +12,27 @@ import (
 	"github.com/cawalch/go-pe/detect"
 	"github.com/cawalch/go-pe/internal/testfixture"
 )
+
+// detectSentinels lists the error classes detect can return. detect defines no
+// sentinels of its own, so each error must come from a composed pe parser.
+var detectSentinels = []error{
+	pe.ErrInvalidHeader, pe.ErrSectionLimit, pe.ErrOutOfBounds, pe.ErrIntegerOverflow,
+	pe.ErrUnterminatedString, pe.ErrInvalidRichHeader, pe.ErrRichHeaderLimit,
+	pe.ErrInvalidDebug, pe.ErrDebugLimit, pe.ErrInvalidImport, pe.ErrImportLimit,
+	pe.ErrInvalidDelayImport, pe.ErrDelayImportLimit, pe.ErrInvalidExport,
+	pe.ErrExportLimit, pe.ErrInvalidLoadConfig, pe.ErrLoadConfigLimit,
+	pe.ErrInvalidBaseReloc, pe.ErrBaseRelocLimit,
+}
+
+func requireDocumentedError(t *testing.T, op string, err error) {
+	t.Helper()
+	for _, sentinel := range detectSentinels {
+		if errors.Is(err, sentinel) {
+			return
+		}
+	}
+	t.Fatalf("%s returned undocumented error class: %v", op, err)
+}
 
 func FuzzDetect(f *testing.F) {
 	clean := testfixture.Minimal(true, 1)
@@ -54,13 +76,17 @@ func FuzzDetect(f *testing.F) {
 			{"Mitigations", func() (any, error) { return detect.Mitigations(parsed, data) }, detect.MitigationAnomalies{}},
 		} {
 			got, err := check.call()
-			if err != nil && !reflect.DeepEqual(got, check.zero) {
-				t.Fatalf("%s returned a partial result with error %v: %+v", check.name, err, got)
+			if err != nil {
+				requireDocumentedError(t, check.name, err)
+				if !reflect.DeepEqual(got, check.zero) {
+					t.Fatalf("%s returned a partial result with error %v: %+v", check.name, err, got)
+				}
 			}
 		}
 
 		imports, err := detect.ImportsAndExports(parsed, data)
 		if err != nil {
+			requireDocumentedError(t, "ImportsAndExports", err)
 			if !reflect.DeepEqual(imports, detect.ImportAnomalies{}) {
 				t.Fatalf("ImportsAndExports returned a partial result with error %v: %+v", err, imports)
 			}
@@ -87,6 +113,7 @@ func FuzzDetect(f *testing.F) {
 
 		metadata, err := detect.Runtime(parsed, data)
 		if err != nil {
+			requireDocumentedError(t, "Runtime", err)
 			if !reflect.DeepEqual(metadata, detect.RuntimeMetadata{}) {
 				t.Fatalf("Runtime returned a partial result with error %v: %+v", err, metadata)
 			}
@@ -115,6 +142,7 @@ func FuzzDetect(f *testing.F) {
 
 		sections, err := detect.Sections(parsed, data, nil)
 		if err != nil {
+			requireDocumentedError(t, "Sections", err)
 			if !reflect.DeepEqual(sections, detect.SectionAnomalies{}) {
 				t.Fatalf("Sections returned a partial result with error %v: %+v", err, sections)
 			}

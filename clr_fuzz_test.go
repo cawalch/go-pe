@@ -2,6 +2,7 @@ package pe
 
 import (
 	"encoding/binary"
+	"errors"
 	"testing"
 
 	"github.com/cawalch/go-pe/internal/testfixture"
@@ -54,6 +55,12 @@ func FuzzCLR(f *testing.F) {
 		}
 		clr, err := parsed.CLR(data)
 		if err != nil {
+			// Errors must classify with the documented sentinels (docs/parsing.md).
+			if !errors.Is(err, ErrInvalidCLR) && !errors.Is(err, ErrCLRLimit) &&
+				!errors.Is(err, ErrOutOfBounds) && !errors.Is(err, ErrIntegerOverflow) &&
+				!errors.Is(err, ErrInvalidHeader) && !errors.Is(err, ErrSectionLimit) {
+				t.Fatalf("CLR returned undocumented error class: %v", err)
+			}
 			if clr != nil {
 				t.Fatalf("CLR returned non-nil header with error %v", err)
 			}

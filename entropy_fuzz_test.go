@@ -3,6 +3,7 @@ package pe_test
 import (
 	"bytes"
 	"encoding/binary"
+	"errors"
 	"testing"
 
 	"github.com/cawalch/go-pe"
@@ -41,6 +42,11 @@ func FuzzSectionEntropy(f *testing.F) {
 			sec := &parsed.Sections[i]
 			got, err := parsed.SectionEntropy(data, i)
 			if err != nil {
+				// Errors must classify with the documented sentinels (docs/parsing.md).
+				if !errors.Is(err, pe.ErrOutOfBounds) && !errors.Is(err, pe.ErrInvalidHeader) &&
+					!errors.Is(err, pe.ErrSectionLimit) {
+					t.Fatalf("SectionEntropy returned undocumented error class: %v", err)
+				}
 				if got != 0 {
 					t.Fatalf("SectionEntropy(%d) = %v with error %v, want 0", i, got, err)
 				}

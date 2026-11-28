@@ -2,6 +2,7 @@ package pe_test
 
 import (
 	"encoding/binary"
+	"errors"
 	"testing"
 
 	"github.com/cawalch/go-pe"
@@ -87,6 +88,12 @@ func FuzzLoadConfig(f *testing.F) {
 		}
 		lc, err := parsed.LoadConfig(data)
 		if err != nil {
+			// Errors must classify with the documented sentinels (docs/parsing.md).
+			if !errors.Is(err, pe.ErrInvalidLoadConfig) && !errors.Is(err, pe.ErrLoadConfigLimit) &&
+				!errors.Is(err, pe.ErrOutOfBounds) && !errors.Is(err, pe.ErrIntegerOverflow) &&
+				!errors.Is(err, pe.ErrInvalidHeader) && !errors.Is(err, pe.ErrSectionLimit) {
+				t.Fatalf("LoadConfig returned undocumented error class: %v", err)
+			}
 			if lc != nil {
 				t.Fatalf("LoadConfig returned non-nil config with error %v", err)
 			}

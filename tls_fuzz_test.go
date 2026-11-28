@@ -2,6 +2,7 @@ package pe_test
 
 import (
 	"encoding/binary"
+	"errors"
 	"testing"
 
 	"github.com/cawalch/go-pe"
@@ -77,6 +78,12 @@ func FuzzTLS(f *testing.F) {
 		}
 		tls, err := parsed.TLS(data)
 		if err != nil {
+			// Errors must classify with the documented sentinels (docs/parsing.md).
+			if !errors.Is(err, pe.ErrInvalidTLS) && !errors.Is(err, pe.ErrTLSLimit) &&
+				!errors.Is(err, pe.ErrOutOfBounds) && !errors.Is(err, pe.ErrIntegerOverflow) &&
+				!errors.Is(err, pe.ErrInvalidHeader) && !errors.Is(err, pe.ErrSectionLimit) {
+				t.Fatalf("TLS returned undocumented error class: %v", err)
+			}
 			if tls != nil {
 				t.Fatalf("TLS returned non-nil directory with error %v", err)
 			}

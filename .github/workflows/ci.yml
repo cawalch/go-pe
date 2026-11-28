@@ -35,12 +35,15 @@ jobs:
       - name: Bounded fuzz smoke tests
         if: matrix.go == 'stable'
         run: |
+          set -o pipefail # A failing go test -list must fail the job, not drop targets.
           # -list keeps every package's fuzz targets in CI; -fuzz needs one package.
           targets=$(go list ./... | while read -r pkg; do
             go test -run '^$' -list '^Fuzz' "$pkg" | awk -v pkg="$pkg" '/^Fuzz/{print pkg " " $1}'
           done | sort -u)
           test -n "$targets" || { echo "no fuzz targets discovered"; exit 1; }
           echo "discovered $(echo "$targets" | wc -l | tr -d ' ') fuzz targets"
+          # 15s measured 5m59s for the 22 targets, so keep 10s until a CI run shows the
+          # job leaves room for the test steps inside the 10-minute timeout.
           while read -r pkg target; do
             echo "fuzzing ${target} in ${pkg}"
             go test -run '^$' -fuzz "^${target}$" -fuzztime=10s -parallel=2 -count=1 "$pkg"

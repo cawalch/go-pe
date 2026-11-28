@@ -2,6 +2,7 @@ package pe_test
 
 import (
 	"encoding/binary"
+	"errors"
 	"testing"
 
 	"github.com/cawalch/go-pe"
@@ -39,6 +40,12 @@ func FuzzExceptions(f *testing.F) {
 		}
 		entries, err := parsed.Exceptions(data)
 		if err != nil {
+			// Errors must classify with the documented sentinels (docs/parsing.md).
+			if !errors.Is(err, pe.ErrInvalidException) && !errors.Is(err, pe.ErrExceptionLimit) &&
+				!errors.Is(err, pe.ErrOutOfBounds) && !errors.Is(err, pe.ErrIntegerOverflow) &&
+				!errors.Is(err, pe.ErrInvalidHeader) && !errors.Is(err, pe.ErrSectionLimit) {
+				t.Fatalf("Exceptions returned undocumented error class: %v", err)
+			}
 			if entries != nil {
 				t.Fatalf("Exceptions returned partial entries with error %v", err)
 			}

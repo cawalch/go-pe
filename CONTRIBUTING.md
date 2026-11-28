@@ -42,14 +42,29 @@ go test -race -cover ./...
 go vet ./...
 ```
 
-For parser or reader changes, run the applicable fuzz target:
+For a parser or reader change, run the target for the parser you touched:
 
 ```sh
-go test -run '^$' -fuzz '^FuzzNew$' -fuzztime=30s -parallel=2
-go test -run '^$' -fuzz '^FuzzSafeReader$' -fuzztime=30s -parallel=2
 go test -run '^$' -fuzz '^FuzzImports$' -fuzztime=30s -parallel=2
-go test -run '^$' -fuzz '^FuzzExports$' -fuzztime=30s -parallel=2
 ```
+
+Before review, run every target. CI runs this same discovery loop
+(`.github/workflows/ci.yml`, "Bounded fuzz smoke tests") with `-fuzztime=10s`,
+so the target list can't drift from the tree:
+
+```sh
+set -o pipefail # A failing go test -list must fail, not drop targets.
+targets=$(go list ./... | while read -r pkg; do
+  go test -run '^$' -list '^Fuzz' "$pkg" | awk -v pkg="$pkg" '/^Fuzz/{print pkg " " $1}'
+done | sort -u)
+while read -r pkg target; do
+  go test -run '^$' -fuzz "^${target}$" -fuzztime=30s -parallel=2 -count=1 "$pkg"
+done <<< "$targets"
+```
+
+Each target mutates a valid fixture and asserts no panic and a zero result on
+error. New and updated targets also classify every parser error with the
+documented `errors.Is` sentinels (`docs/parsing.md`).
 
 The tests compare PE32 and PE32+ headers, sections, and ordinary named imports
 with `debug/pe`. The import comparison uses synthetic files and PE fixtures in
