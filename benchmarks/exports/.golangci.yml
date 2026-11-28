@@ -6,6 +6,7 @@ linters:
   enable:
     - errcheck
     - errorlint
+    - exhaustive
     - govet
     - ineffassign
     - intrange
