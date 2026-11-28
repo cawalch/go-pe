@@ -19,6 +19,10 @@ linters:
     - unparam
     - unused
   settings:
+    exhaustive:
+      # Same convention as the root module: a default case covers values
+      # outside the subset, such as the hash algorithms with no signature peer.
+      default-signifies-exhaustive: true
     revive:
       rules:
         - name: redefines-builtin-id
