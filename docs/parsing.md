@@ -248,8 +248,6 @@ Use `File.Debug` with the original bytes passed to `New` to read bounded
 - Enforces `MaxDebugEntries` (256), `MaxDebugPayloadBytes` (64 KiB per CodeView
   payload), `MaxCodeViewPathBytes` (4,096 bytes including NUL), and
   `MaxDebugTotalBytes` (1 MiB cumulative CodeView payload bytes).
-- On error, use `errors.Is` with `ErrInvalidDebug`, `ErrDebugLimit`, or the
-  shared errors listed in "Handle malformed input".
 
 ### Verify Authenticode integrity and timestamps offline
 
@@ -335,30 +333,21 @@ field. Don't pass that value to `RVAToOffset`.
 
 _The APIs in this section are on `main` only until the next release._
 
-- `File.TLS` decodes `IMAGE_TLS_DIRECTORY32` / `IMAGE_TLS_DIRECTORY64` and its null-terminated `AddressOfCallBacks` array (`MaxTLSCallbacks`). Classify failures with `errors.Is` on `ErrInvalidTLS` or `ErrTLSLimit`.
-- `File.CLR` decodes the `.NET` `IMAGE_COR20_HEADER` and `BSJB` CLI metadata root and stream headers. Classify failures with `errors.Is` on `ErrInvalidCLR` or `ErrCLRLimit`.
-- `File.Exceptions` decodes `RUNTIME_FUNCTION` entries from `.pdata` (12-byte entries on x64 and 8-byte entries on ARM/ARM64/ARM64EC, bounded by `MaxExceptionEntries`). Classify failures with `errors.Is` on `ErrInvalidException` or `ErrExceptionLimit`.
-- `ShannonEntropy`, `File.SectionEntropy`, and `File.OverlayEntropy` compute bits-per-byte Shannon entropy without heap allocations. `ShannonEntropy` never fails, and the two methods define no sentinel of their own.
+- `File.TLS` decodes `IMAGE_TLS_DIRECTORY32` / `IMAGE_TLS_DIRECTORY64` and its null-terminated `AddressOfCallBacks` array (`MaxTLSCallbacks`).
+- `File.CLR` decodes the `.NET` `IMAGE_COR20_HEADER` and `BSJB` CLI metadata root and stream headers.
+- `File.Exceptions` decodes `RUNTIME_FUNCTION` entries from `.pdata` (12-byte entries on x64 and 8-byte entries on ARM/ARM64/ARM64EC, bounded by `MaxExceptionEntries`).
+- `ShannonEntropy`, `File.SectionEntropy`, and `File.OverlayEntropy` compute bits-per-byte Shannon entropy without heap allocations.
 - `RichHeader.MD5` returns the lowercase hexadecimal MD5 digest of `ClearData`.
-
-Besides the sentinels named above, the directory and entropy calls in this
-section classify with the shared `ErrInvalidHeader`, `ErrOutOfBounds`,
-`ErrIntegerOverflow`, and `ErrSectionLimit` errors listed in
-"Handle malformed input".
 
 ## Load configuration and base relocations
 
 _The APIs in this section, including package `detect`, are on `main` only
 until the next release._
 
-- `File.LoadConfig` decodes `IMAGE_LOAD_CONFIG_DIRECTORY32` / `IMAGE_LOAD_CONFIG_DIRECTORY64` (`SecurityCookie`, `SEHandlerTable`, `GuardCFFunctionTable`, `CHPEMetadataPointer`). Classify failures with `errors.Is` on `ErrInvalidLoadConfig` or `ErrLoadConfigLimit`.
-- `File.BaseRelocs` decodes `IMAGE_BASE_RELOCATION` blocks and counts active (non-`ABSOLUTE`) relocation entries (`MaxBaseRelocBlocks`, `MaxBaseRelocEntries`, `MaxBaseRelocBytes`). Classify failures with `errors.Is` on `ErrInvalidBaseReloc` or `ErrBaseRelocLimit`.
+- `File.LoadConfig` decodes `IMAGE_LOAD_CONFIG_DIRECTORY32` / `IMAGE_LOAD_CONFIG_DIRECTORY64` (`SecurityCookie`, `SEHandlerTable`, `GuardCFFunctionTable`, `CHPEMetadataPointer`).
+- `File.BaseRelocs` decodes `IMAGE_BASE_RELOCATION` blocks and counts active (non-`ABSOLUTE`) relocation entries.
 - `DelayAwareImphash` and `File.DelayAwareImphash` hash both standard and delayed imports.
 - Package `detect` (`github.com/cawalch/go-pe/detect`) provides higher-level heuristic checks (`detect.Sections`, `detect.Mitigations`, `detect.ImportsAndExports`, `detect.Runtime`, `detect.Rich`, `detect.PDB`) outside the core parser.
-
-`File.LoadConfig` and `File.BaseRelocs` classify with the same shared errors as
-the calls above. Package `detect` defines no sentinels of its own; each check
-returns the errors of the `go-pe` parsers it composes.
 
 ## Related libraries
 

@@ -42,31 +42,14 @@ go test -race -cover ./...
 go vet ./...
 ```
 
-For a parser or reader change, run the target for the parser you touched.
-`-list` shows the targets in a package, and `-fuzz` runs one target in one
-package, so name the package that holds the target:
+For parser or reader changes, run the applicable fuzz target:
 
 ```sh
-go test -run '^$' -list '^Fuzz' ./detect
-go test -run '^$' -fuzz '^FuzzDetect$' -fuzztime=30s -parallel=2 ./detect
+go test -run '^$' -fuzz '^FuzzNew$' -fuzztime=30s -parallel=2
+go test -run '^$' -fuzz '^FuzzSafeReader$' -fuzztime=30s -parallel=2
+go test -run '^$' -fuzz '^FuzzImports$' -fuzztime=30s -parallel=2
+go test -run '^$' -fuzz '^FuzzExports$' -fuzztime=30s -parallel=2
 ```
-
-Before review, run every target with the discovery script, which lists each
-package and target pair and fails when the module lists no targets or when a
-target doesn't run:
-
-```sh
-./.github/scripts/fuzz-smoke.sh 30s
-```
-
-CI runs the same script with `10s` (`.github/workflows/ci.yml`, "Bounded fuzz
-smoke tests"), so the target list can't drift from the tree.
-
-New and updated targets mutate a valid fixture and assert no panic, a zero
-result on error, and an error class covered by the documented `errors.Is`
-sentinels (`docs/parsing.md`). They may also assert documented invariants of the
-parser under test, such as a `Max…` bound, an internal limit, or a decoded field
-that must agree with the input. Targets must not add parsing behavior.
 
 The tests compare PE32 and PE32+ headers, sections, and ordinary named imports
 with `debug/pe`. The import comparison uses synthetic files and PE fixtures in
