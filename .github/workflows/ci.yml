@@ -35,20 +35,22 @@ jobs:
       - name: Bounded fuzz smoke tests
         if: matrix.go == 'stable'
         run: |
-          go test -run '^$' -fuzz '^FuzzNew$' -fuzztime=15s -parallel=2
-          go test -run '^$' -fuzz '^FuzzSafeReader$' -fuzztime=15s -parallel=2
-          go test -run '^$' -fuzz '^FuzzImports$' -fuzztime=15s -parallel=2
-          go test -run '^$' -fuzz '^FuzzCountImportThunks$' -fuzztime=15s -parallel=2
-          go test -run '^$' -fuzz '^FuzzDelayImports$' -fuzztime=15s -parallel=2
-          go test -run '^$' -fuzz '^FuzzExports$' -fuzztime=15s -parallel=2
-          go test -run '^$' -fuzz '^FuzzCertificates$' -fuzztime=15s -parallel=2
-          go test -run '^$' -fuzz '^FuzzResources$' -fuzztime=15s -parallel=2
-          go test -run '^$' -fuzz '^FuzzRichHeader$' -fuzztime=15s -parallel=2
-          go test -run '^$' -fuzz '^FuzzDebug$' -fuzztime=15s -parallel=2
-          go test -run '^$' -fuzz '^FuzzVersionInfo$' -fuzztime=15s -parallel=2
-          go test -run '^$' -fuzz '^FuzzAuthenticode$' -fuzztime=15s -parallel=2
-          go test -run '^$' -fuzz '^FuzzAuthenticodeDigest$' -fuzztime=15s -parallel=2
-          go test -run '^$' -fuzz '^FuzzAuthenticodeVerify$' -fuzztime=15s -parallel=2
+          pkgs=$(go list ./...) || exit 1
+          raw=""
+          while read -r pkg; do
+            out=$(go test -run '^$' -list '^Fuzz' "$pkg") || { echo "$out" >&2; exit 1; }
+            found=$(printf '%s\n' "$out" | awk -v pkg="$pkg" '/^Fuzz/{print pkg " " $1}')
+            [ -n "$found" ] && raw="${raw}${found}"$'\n'
+          done <<< "$pkgs"
+          targets=$(printf '%s' "$raw" | sort -u)
+          test -n "$targets" || { echo "no fuzz targets discovered" >&2; exit 1; }
+          echo "discovered $(printf '%s\n' "$targets" | wc -l | tr -d ' ') fuzz targets"
+          while read -r pkg target; do
+            out=$(go test -run '^$' -fuzz "^${target}$" -fuzztime=10s -parallel=2 -count=1 "$pkg" 2>&1) || { echo "$out" >&2; exit 1; }
+            case "$out" in
+              *"no fuzz tests to fuzz"*) echo "target ${target} did not run in ${pkg}" >&2; exit 1 ;;
+            esac
+          done <<< "$targets"
   export-comparison:
     runs-on: ubuntu-latest
     timeout-minutes: 10
