@@ -274,51 +274,43 @@ func (p *debugParser) payload(index uint32, entry DebugEntry, kind string) ([]by
 		}
 	}
 
-	if entry.PointerToRawData != 0 {
-		if entry.AddressOfRawData != 0 {
-			mappedOff, ok := p.file.RVAToOffset(entry.AddressOfRawData)
-			if !ok || mappedOff != entry.PointerToRawData {
-				return nil, fmt.Errorf(
-					"debug entry %d: %w: conflicting file offset %#x and RVA %#x",
-					index, ErrInvalidDebug, entry.PointerToRawData, entry.AddressOfRawData,
-				)
-			}
-			span, err := p.span(entry.AddressOfRawData)
-			if err != nil {
-				return nil, fmt.Errorf("debug entry %d: %w", index, err)
-			}
-			if uint64(len(span)) < uint64(entry.SizeOfData) {
-				return nil, fmt.Errorf("debug entry %d: %w", index, ErrOutOfBounds)
-			}
-			return span[:entry.SizeOfData], nil
+	if entry.PointerToRawData != 0 && entry.AddressOfRawData != 0 {
+		mappedOff, ok := p.file.RVAToOffset(entry.AddressOfRawData)
+		if !ok || mappedOff != entry.PointerToRawData {
+			return nil, fmt.Errorf(
+				"debug entry %d: %w: conflicting file offset %#x and RVA %#x",
+				index, ErrInvalidDebug, entry.PointerToRawData, entry.AddressOfRawData,
+			)
 		}
-
-		if int64(entry.PointerToRawData) > math.MaxInt64-int64(entry.SizeOfData) {
-			return nil, fmt.Errorf("debug entry %d: %w", index, ErrIntegerOverflow)
+	}
+	if entry.AddressOfRawData != 0 {
+		span, err := p.span(entry.AddressOfRawData)
+		if err != nil {
+			return nil, fmt.Errorf("debug entry %d: %w", index, err)
 		}
-		if p.readAt != nil {
-			payload, err := p.readAt(int64(entry.PointerToRawData), int(entry.SizeOfData))
-			if err != nil {
-				return nil, fmt.Errorf("debug entry %d: %w", index, err)
-			}
-			return payload, nil
-		}
-		fileEnd := min(p.file.fileSize, int64(len(p.data)))
-		end := int64(entry.PointerToRawData) + int64(entry.SizeOfData)
-		if end > fileEnd {
+		if uint64(len(span)) < uint64(entry.SizeOfData) {
 			return nil, fmt.Errorf("debug entry %d: %w", index, ErrOutOfBounds)
 		}
-		return p.data[entry.PointerToRawData:end], nil
+		return span[:entry.SizeOfData], nil
 	}
 
-	span, err := p.span(entry.AddressOfRawData)
-	if err != nil {
-		return nil, fmt.Errorf("debug entry %d: %w", index, err)
+	// Only the PointerToRawData case remains; both zero was rejected above.
+	if int64(entry.PointerToRawData) > math.MaxInt64-int64(entry.SizeOfData) {
+		return nil, fmt.Errorf("debug entry %d: %w", index, ErrIntegerOverflow)
 	}
-	if uint64(len(span)) < uint64(entry.SizeOfData) {
+	if p.readAt != nil {
+		payload, err := p.readAt(int64(entry.PointerToRawData), int(entry.SizeOfData))
+		if err != nil {
+			return nil, fmt.Errorf("debug entry %d: %w", index, err)
+		}
+		return payload, nil
+	}
+	fileEnd := min(p.file.fileSize, int64(len(p.data)))
+	end := int64(entry.PointerToRawData) + int64(entry.SizeOfData)
+	if end > fileEnd {
 		return nil, fmt.Errorf("debug entry %d: %w", index, ErrOutOfBounds)
 	}
-	return span[:entry.SizeOfData], nil
+	return p.data[entry.PointerToRawData:end], nil
 }
 
 func decodeCodeView(payload []byte, index uint32) (*CodeViewRecord, error) {
