@@ -1,6 +1,7 @@
 package pe
 
 import (
+	"bytes"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -175,10 +176,7 @@ func (f *File) CertificatePayload(data []byte, record CertificateRecord) ([]byte
 		return nil, fmt.Errorf("%w: certificate header at offset %#x does not match record", ErrInvalidCertificate, record.Offset)
 	}
 
-	payload := data[recStart+certificateHeaderSize : recEnd]
-	out := make([]byte, len(payload))
-	copy(out, payload)
-	return out, nil
+	return bytes.Clone(data[recStart+certificateHeaderSize : recEnd]), nil
 }
 
 func certificateDirectoryBounds(f *File, data []byte) (dirStart, dirEnd uint64, ok bool, err error) {

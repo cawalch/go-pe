@@ -1,6 +1,7 @@
 package pe
 
 import (
+	"bytes"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -198,9 +199,7 @@ func (f *File) ResourcePayload(data []byte, record ResourceRecord) ([]byte, erro
 	if uint64(len(span)) < uint64(record.Size) {
 		return nil, fmt.Errorf("%w: resource payload [%#x, %#x) truncated at %d bytes", ErrOutOfBounds, record.DataRVA, uint64(record.DataRVA)+uint64(record.Size), len(span))
 	}
-	out := make([]byte, int(record.Size))
-	copy(out, span[:int(record.Size)])
-	return out, nil
+	return bytes.Clone(span[:int(record.Size)]), nil
 }
 
 type resourceParser struct {
@@ -372,8 +371,7 @@ func (p *resourceParser) addLeaf(relOffset uint32, pathLen int) error {
 	}
 	p.outputBytes += cost
 
-	path := make([]ResourceComponent, pathLen)
-	copy(path, p.path[:pathLen])
+	path := slices.Clone(p.path[:pathLen])
 
 	p.records = append(p.records, ResourceRecord{
 		Path:     path,

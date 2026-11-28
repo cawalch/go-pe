@@ -4,6 +4,7 @@ package detect
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -203,10 +204,5 @@ func hasReproDebugEntry(f *pe.File, data []byte) bool {
 	if err != nil {
 		return false
 	}
-	for i := range entries {
-		if entries[i].Type == pe.DebugTypeRepro {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(entries, func(e pe.DebugEntry) bool { return e.Type == pe.DebugTypeRepro })
 }

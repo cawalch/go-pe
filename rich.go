@@ -173,8 +173,7 @@ func (f *File) RichHeader(data []byte) (*RichHeader, error) {
 	}
 
 	span := int(bodyLen)
-	raw := make([]byte, span)
-	copy(raw, data[dansOffset:richOffset])
+	raw := bytes.Clone(data[dansOffset:richOffset])
 	clearBuf := make([]byte, span)
 	for off := 0; off < span; off += 4 {
 		val := binary.LittleEndian.Uint32(raw[off:off+4]) ^ key
