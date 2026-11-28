@@ -787,24 +787,46 @@ type LayoutAnomalies struct {
 }
 func (a LayoutAnomalies) Any() bool
 type LoadConfigDirectory struct {
-	Size                           uint32
-	TimeDateStamp                  uint32
-	MajorVersion                   uint16
-	MinorVersion                   uint16
-	GlobalFlagsClear               uint32
-	GlobalFlagsSet                 uint32
-	CriticalSectionDefaultTimeout  uint32
-	SecurityCookie                 uint64
-	SEHandlerTable                 uint64
-	SEHandlerCount                 uint64
-	GuardCFCheckFunctionPointer    uint64
-	GuardCFDispatchFunctionPointer uint64
-	GuardCFFunctionTable           uint64
-	GuardCFFunctionCount           uint64
-	GuardFlags                     uint32
-	CHPEMetadataPointer            uint64
+	Size                                     uint32
+	TimeDateStamp                            uint32
+	MajorVersion                             uint16
+	MinorVersion                             uint16
+	GlobalFlagsClear                         uint32
+	GlobalFlagsSet                           uint32
+	CriticalSectionDefaultTimeout            uint32
+	CSDVersion                               uint16
+	DependentLoadFlags                       uint16
+	SecurityCookie                           uint64
+	SEHandlerTable                           uint64
+	SEHandlerCount                           uint64
+	GuardCFCheckFunctionPointer              uint64
+	GuardCFDispatchFunctionPointer           uint64
+	GuardCFFunctionTable                     uint64
+	GuardCFFunctionCount                     uint64
+	GuardFlags                               uint32
+	CodeIntegrityFlags                       uint16
+	CodeIntegrityStart                       uint16
+	CodeIntegritySize                        uint32
+	GuardAddressTakenIatEntryTable           uint64
+	GuardAddressTakenIatEntryCount           uint64
+	GuardLongJumpTargetTable                 uint64
+	GuardLongJumpTargetCount                 uint64
+	DynamicValueRelocTable                   uint64
+	CHPEMetadataPointer                      uint64
+	GuardRFFailureRoutine                    uint64
+	GuardRFFailureRoutineFunctionPointer     uint64
+	DynamicValueRelocTableOffset             uint32
+	DynamicValueRelocTableSection            uint16
+	GuardRFVerifyStackPointerFunctionPointer uint64
+	HotPatchTableOffset                      uint32
+	EnclaveConfigurationPointer              uint64
+	VolatileMetadataPointer                  uint64
+	GuardEHContinuationTable                 uint64
+	GuardEHContinuationCount                 uint64
 }
 func (l *LoadConfigDirectory) HasCHPE() bool
+func (l *LoadConfigDirectory) HasCodeIntegrity() bool
+func (l *LoadConfigDirectory) HasDynamicValueRelocations() bool
 func (l *LoadConfigDirectory) HasGuardCF() bool
 func (l *LoadConfigDirectory) HasSafeSEH() bool
 type OptionalHeader struct {
