@@ -239,15 +239,21 @@ Use `File.Debug` with the original bytes passed to `New` to read bounded
   verbatim as an owned slice (`nil` when header-only, non-nil empty slice for
   explicit `""`). Non-CodeView debug types and unrecognized CodeView signatures
   retain metadata with `CodeView == nil`.
-- Enforces file-offset precedence on CodeView payloads: `PointerToRawData`
+- Decodes `DebugTypeExDLLCharacteristics` payloads into `ExDllCharacteristics`
+  (`HasExDllCharacteristics` true) as the first little-endian `uint32`. That
+  payload shape is not formally specified upstream, so trailing bytes carry no
+  meaning, and `SizeOfData` below 4 returns `ErrInvalidDebug`.
+- Enforces file-offset precedence on decoded payloads: `PointerToRawData`
   without `AddressOfRawData` reads directly within `[0, min(FileSize, len(data)))`
   (supporting overlay debug data); `AddressOfRawData` without
   `PointerToRawData` maps via `RVAToOffset`; and when both pointers are
   non-zero, `RVAToOffset(AddressOfRawData)` must equal `PointerToRawData` and
   stay within both file and section bounds (mismatches return `ErrInvalidDebug`).
-- Enforces `MaxDebugEntries` (256), `MaxDebugPayloadBytes` (64 KiB per CodeView
+- Enforces `MaxDebugEntries` (256), `MaxDebugPayloadBytes` (64 KiB per decoded
   payload), `MaxCodeViewPathBytes` (4,096 bytes including NUL), and
-  `MaxDebugTotalBytes` (1 MiB cumulative CodeView payload bytes).
+  `MaxDebugTotalBytes` (1 MiB cumulative decoded payload bytes).
+- On error, use `errors.Is` with `ErrInvalidDebug`, `ErrDebugLimit`, or the
+  shared errors listed in "Handle malformed input".
 
 ### Verify Authenticode integrity and timestamps offline
 

@@ -45,12 +45,12 @@ const (
 const (
 	// MaxDebugEntries limits the number of IMAGE_DEBUG_DIRECTORY descriptors.
 	MaxDebugEntries = 256
-	// MaxDebugPayloadBytes limits any single decoded CodeView payload.
+	// MaxDebugPayloadBytes limits any single decoded debug payload.
 	MaxDebugPayloadBytes = 64 << 10
 	// MaxCodeViewPathBytes limits each CodeView PDB path byte length,
 	// including its NUL terminator when present.
 	MaxCodeViewPathBytes = 4096
-	// MaxDebugTotalBytes limits cumulative CodeView payload bytes read across
+	// MaxDebugTotalBytes limits cumulative decoded payload bytes read across
 	// all entries in a single [File.Debug] call.
 	MaxDebugTotalBytes = 1 << 20
 )
@@ -124,16 +124,23 @@ type CodeViewRecord struct {
 // Scalar fields preserve unmodified directory values. Non-CodeView debug types
 // and unrecognized CodeView signatures are retained as metadata with CodeView
 // set to nil.
+//
+// When HasExDllCharacteristics is true, ExDllCharacteristics holds the first
+// little-endian uint32 of a [DebugTypeExDLLCharacteristics] payload; otherwise
+// both are zero. That payload shape is not formally specified upstream, so no
+// claim is made about bytes after the first four.
 type DebugEntry struct {
-	Characteristics  uint32
-	TimeDateStamp    uint32
-	MajorVersion     uint16
-	MinorVersion     uint16
-	Type             uint32
-	SizeOfData       uint32
-	AddressOfRawData uint32
-	PointerToRawData uint32
-	CodeView         *CodeViewRecord
+	Characteristics         uint32
+	TimeDateStamp           uint32
+	MajorVersion            uint16
+	MinorVersion            uint16
+	Type                    uint32
+	SizeOfData              uint32
+	AddressOfRawData        uint32
+	PointerToRawData        uint32
+	CodeView                *CodeViewRecord
+	ExDllCharacteristics    uint32
+	HasExDllCharacteristics bool
 }
 
 // Debug reads the standard debug directory from the original bytes passed to
@@ -147,8 +154,8 @@ type DebugEntry struct {
 // fit as a contiguous 28-byte-aligned block within one header or raw section
 // range and within data.
 //
-// For [DebugTypeCodeView] entries, PointerToRawData takes file-offset
-// precedence:
+// For [DebugTypeCodeView] and [DebugTypeExDLLCharacteristics] entries,
+// PointerToRawData takes file-offset precedence:
 //   - If PointerToRawData != 0 and AddressOfRawData == 0, the payload is read
 //     directly from file offset PointerToRawData within data and [File.FileSize]
 //     (allowing overlay debug data outside mapped sections).
@@ -163,6 +170,9 @@ type DebugEntry struct {
 // Entries with other [DebugEntry.Type] values retain their directory metadata
 // without decoding payloads. Unknown CodeView signatures in [DebugTypeCodeView]
 // entries still validate pointer/size bounds and leave CodeView nil.
+//
+// A [DebugTypeExDLLCharacteristics] entry decodes ExDllCharacteristics from the
+// first four payload bytes; a SizeOfData below 4 returns [ErrInvalidDebug].
 func (f *File) Debug(data []byte) ([]DebugEntry, error) {
 	dir, ok, err := f.dataDirectory(DataDirectoryDebug, ErrInvalidDebug)
 	if err != nil || !ok {
@@ -199,9 +209,13 @@ func (f *File) Debug(data []byte) ([]DebugEntry, error) {
 			AddressOfRawData: binary.LittleEndian.Uint32(raw[20:24]),
 			PointerToRawData: binary.LittleEndian.Uint32(raw[24:28]),
 		}
-		if entry.Type == DebugTypeCodeView {
+		if entry.Type == DebugTypeCodeView || entry.Type == DebugTypeExDLLCharacteristics {
+			kind := "CodeView"
+			if entry.Type == DebugTypeExDLLCharacteristics {
+				kind = "extended DLL characteristics"
+			}
 			if entry.SizeOfData < 4 {
-				return nil, fmt.Errorf("debug entry %d: %w: truncated CodeView payload", i, ErrInvalidDebug)
+				return nil, fmt.Errorf("debug entry %d: %w: truncated %s payload", i, ErrInvalidDebug, kind)
 			}
 			if entry.SizeOfData > MaxDebugPayloadBytes {
 				return nil, fmt.Errorf("debug entry %d: %w", i, ErrDebugLimit)
@@ -211,24 +225,31 @@ func (f *File) Debug(data []byte) ([]DebugEntry, error) {
 			}
 			remainingPayload -= int(entry.SizeOfData)
 
-			payload, err := f.debugCodeViewPayload(data, i, entry)
+			payload, err := f.debugPayload(data, i, entry, kind)
 			if err != nil {
 				return nil, err
 			}
-			cv, err := decodeCodeView(payload, i)
-			if err != nil {
-				return nil, err
+			if entry.Type == DebugTypeCodeView {
+				cv, err := decodeCodeView(payload, i)
+				if err != nil {
+					return nil, err
+				}
+				entry.CodeView = cv
+			} else {
+				entry.ExDllCharacteristics = binary.LittleEndian.Uint32(payload[:4])
+				entry.HasExDllCharacteristics = true
 			}
-			entry.CodeView = cv
 		}
 		entries[i] = entry
 	}
 	return entries, nil
 }
 
-func (f *File) debugCodeViewPayload(data []byte, index uint32, entry DebugEntry) ([]byte, error) {
+// debugPayload resolves entry's SizeOfData payload bytes using the shared
+// pointer policy; kind names the payload in error text.
+func (f *File) debugPayload(data []byte, index uint32, entry DebugEntry, kind string) ([]byte, error) {
 	if entry.PointerToRawData == 0 && entry.AddressOfRawData == 0 {
-		return nil, fmt.Errorf("debug entry %d: %w: missing CodeView payload location", index, ErrInvalidDebug)
+		return nil, fmt.Errorf("debug entry %d: %w: missing %s payload location", index, ErrInvalidDebug, kind)
 	}
 	if entry.AddressOfRawData != 0 {
 		if uint64(entry.AddressOfRawData)+uint64(entry.SizeOfData) > 1<<32 {

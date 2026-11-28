@@ -624,15 +624,17 @@ type DataDirectory struct {
 	Size           uint32
 }
 type DebugEntry struct {
-	Characteristics  uint32
-	TimeDateStamp    uint32
-	MajorVersion     uint16
-	MinorVersion     uint16
-	Type             uint32
-	SizeOfData       uint32
-	AddressOfRawData uint32
-	PointerToRawData uint32
-	CodeView         *CodeViewRecord
+	Characteristics         uint32
+	TimeDateStamp           uint32
+	MajorVersion            uint16
+	MinorVersion            uint16
+	Type                    uint32
+	SizeOfData              uint32
+	AddressOfRawData        uint32
+	PointerToRawData        uint32
+	CodeView                *CodeViewRecord
+	ExDllCharacteristics    uint32
+	HasExDllCharacteristics bool
 }
 type DelayImportLibrary struct {
 	Attributes                 uint32

@@ -3,6 +3,7 @@ package pe_test
 import (
 	"bytes"
 	"encoding/binary"
+	"errors"
 	"testing"
 
 	"github.com/cawalch/go-pe"
@@ -178,6 +179,141 @@ func TestDebugPointerModesAndPaths(t *testing.T) {
 	}
 	if entries[3].Type != pe.DebugTypeCodeView || entries[3].CodeView != nil {
 		t.Fatalf("entry[3] (unknown CV signature) = %+v, want nil CodeView", entries[3])
+	}
+}
+
+// Layout agrees with saferwall/pe v1.6.5 debug.go:542, which also reads one
+// little-endian uint32 at PointerToRawData, but skips the SizeOfData and RVA
+// cross-checks this package enforces.
+func TestDebugExDLLCharacteristics(t *testing.T) {
+	const cetCompat = 0x0001 // IMAGE_DLL_CHARACTERISTICS_EX_CET_COMPAT
+
+	for _, is64 := range []bool{false, true} {
+		data := testfixture.DebugPE(is64, []testfixture.DebugEntrySpec{
+			// PointerToRawData only, payload in the overlay.
+			{
+				Type:    pe.DebugTypeExDLLCharacteristics,
+				Overlay: true,
+				RawOnly: true,
+				Payload: testfixture.EncodeExDLLCharacteristics(cetCompat, nil),
+			},
+			// AddressOfRawData only.
+			{
+				Type:    pe.DebugTypeExDLLCharacteristics,
+				RVAOnly: true,
+				Payload: testfixture.EncodeExDLLCharacteristics(0x80, nil),
+			},
+			// Both pointers consistent; SizeOfData 8 with unspecified trailing bytes.
+			{
+				Type:    pe.DebugTypeExDLLCharacteristics,
+				Payload: testfixture.EncodeExDLLCharacteristics(0x41, []byte{0xff, 0xee, 0xdd, 0xcc}),
+			},
+			// CodeView sibling keeps decoding with the shared pointer policy.
+			{
+				Type:    pe.DebugTypeCodeView,
+				Payload: testfixture.EncodeCodeViewRSDS([16]byte{3}, 6, []byte("ex.pdb"), true),
+			},
+			// Other types stay metadata only.
+			{Type: pe.DebugTypeRepro, Payload: []byte{1, 2, 3, 4}},
+		})
+
+		f, err := pe.New(data)
+		if err != nil {
+			t.Fatal(err)
+		}
+		entries, err := f.Debug(data)
+		if err != nil {
+			t.Fatalf("PE64=%t Debug() failed: %v", is64, err)
+		}
+		if len(entries) != 5 {
+			t.Fatalf("PE64=%t got %d entries, want 5", is64, len(entries))
+		}
+
+		for i, want := range []uint32{cetCompat, 0x80, 0x41} {
+			e := entries[i]
+			if !e.HasExDllCharacteristics || e.ExDllCharacteristics != want || e.CodeView != nil {
+				t.Fatalf("PE64=%t entry[%d] = %+v, want ExDllCharacteristics %#x", is64, i, e, want)
+			}
+		}
+		if entries[3].CodeView == nil || entries[3].HasExDllCharacteristics || entries[3].ExDllCharacteristics != 0 {
+			t.Fatalf("PE64=%t entry[3] = %+v, want CodeView only", is64, entries[3])
+		}
+		if e := entries[4]; e.HasExDllCharacteristics || e.ExDllCharacteristics != 0 || e.CodeView != nil {
+			t.Fatalf("PE64=%t entry[4] = %+v, want undecoded metadata", is64, e)
+		}
+	}
+}
+
+func TestDebugExDLLCharacteristicsBounds(t *testing.T) {
+	// One full-size payload past the cumulative budget of exactly 16 of them.
+	overTotal := make([]testfixture.DebugEntrySpec, pe.MaxDebugTotalBytes/pe.MaxDebugPayloadBytes+1)
+	for i := range overTotal {
+		overTotal[i] = testfixture.DebugEntrySpec{
+			Type:    pe.DebugTypeExDLLCharacteristics,
+			Payload: testfixture.EncodeExDLLCharacteristics(1, bytes.Repeat([]byte{0xa5}, pe.MaxDebugPayloadBytes-4)),
+		}
+	}
+
+	cases := []struct {
+		name  string
+		specs []testfixture.DebugEntrySpec
+		want  error
+	}{
+		{
+			name:  "ZeroSize",
+			specs: []testfixture.DebugEntrySpec{{Type: pe.DebugTypeExDLLCharacteristics}},
+			want:  pe.ErrInvalidDebug,
+		},
+		{
+			name: "SizeThree",
+			specs: []testfixture.DebugEntrySpec{{
+				Type:       pe.DebugTypeExDLLCharacteristics,
+				Payload:    []byte{1, 2, 3},
+				SizeOfData: 3,
+				KeepSize:   true,
+			}},
+			want: pe.ErrInvalidDebug,
+		},
+		{
+			name:  "MissingPointers",
+			specs: []testfixture.DebugEntrySpec{{Type: pe.DebugTypeExDLLCharacteristics, SizeOfData: 4, KeepSize: true}},
+			want:  pe.ErrInvalidDebug,
+		},
+		{
+			name: "ConflictingPointers",
+			specs: []testfixture.DebugEntrySpec{{
+				Type:    pe.DebugTypeExDLLCharacteristics,
+				Payload: testfixture.EncodeExDLLCharacteristics(1, nil),
+				// Shifted by 1 from the AddressOfRawData mapping of this payload.
+				PointerToRawData: 512 + 28 + 1,
+			}},
+			want: pe.ErrInvalidDebug,
+		},
+		{
+			name: "OverPayloadLimit",
+			specs: []testfixture.DebugEntrySpec{{
+				Type:             pe.DebugTypeExDLLCharacteristics,
+				SizeOfData:       pe.MaxDebugPayloadBytes + 1,
+				PointerToRawData: 512,
+				KeepSize:         true,
+			}},
+			want: pe.ErrDebugLimit,
+		},
+		{name: "OverTotalLimit", specs: overTotal, want: pe.ErrDebugLimit},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			data := testfixture.DebugPE(true, tc.specs)
+			f, err := pe.New(data)
+			if err != nil {
+				t.Fatal(err)
+			}
+			entries, err := f.Debug(data)
+			if entries != nil || !errors.Is(err, tc.want) {
+				t.Fatalf("Debug() = (%+v, %v), want %v", entries, err, tc.want)
+			}
+		})
 	}
 }
 
