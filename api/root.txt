@@ -729,6 +729,7 @@ func (f *File) Certificates(data []byte) ([]CertificateRecord, error)
 func (f *File) CertificatesFromReaderAt(r io.ReaderAt) ([]CertificateRecord, error)
 func (f *File) ComputeCheckSum(data []byte) (uint32, error)
 func (f *File) Debug(data []byte) ([]DebugEntry, error)
+func (f *File) DebugFromReaderAt(r io.ReaderAt) ([]DebugEntry, error)
 func (f *File) DeclaredExtent() (uint64, bool)
 func (f *File) DelayAwareImphash(data []byte) (string, error)
 func (f *File) DelayImports(data []byte) ([]DelayImportLibrary, error)
@@ -746,6 +747,7 @@ func (f *File) Is64Bit() bool
 func (f *File) IsDLL() bool
 func (f *File) LayoutAnomalies() LayoutAnomalies
 func (f *File) LoadConfig(data []byte) (*LoadConfigDirectory, error)
+func (f *File) LoadConfigFromReaderAt(r io.ReaderAt) (*LoadConfigDirectory, error)
 func (f *File) NumberOfSections() int
 func (f *File) OffsetToRVA(offset uint32) (uint32, bool)
 func (f *File) Overlay(data []byte) ([]byte, bool, error)
@@ -754,10 +756,12 @@ func (f *File) OverlayOffset() (int64, bool)
 func (f *File) RVAToOffset(rva uint32) (uint32, bool)
 func (f *File) ResourcePayload(data []byte, record ResourceRecord) ([]byte, error)
 func (f *File) Resources(data []byte) (*ResourceDirectory, error)
+func (f *File) ResourcesFromReaderAt(r io.ReaderAt) (*ResourceDirectory, error)
 func (f *File) RichHeader(data []byte) (*RichHeader, error)
 func (f *File) SectionByName(name string) *Section
 func (f *File) SectionEntropy(data []byte, index int) (float64, error)
 func (f *File) TLS(data []byte) (*TLSDirectory, error)
+func (f *File) TLSFromReaderAt(r io.ReaderAt) (*TLSDirectory, error)
 func (f *File) VerifyAuthenticode(data []byte, opts AuthenticodeVerifyOptions) (AuthenticodeVerification, error)
 func (f *File) VerifyAuthenticodeSignatures(data []byte, sigs []AuthenticodeSignature, opts AuthenticodeVerifyOptions) (AuthenticodeVerification, error)
 func (f *File) VerifyCheckSum(data []byte) (bool, error)

@@ -150,15 +150,19 @@ func (f *File) Resources(data []byte) (*ResourceDirectory, error) {
 	if err != nil || !ok {
 		return nil, err
 	}
-	if dir.Size < resourceDirectoryHeaderSize {
-		return nil, fmt.Errorf("%w: resource directory size %d smaller than %d-byte header", ErrInvalidResource, dir.Size, resourceDirectoryHeaderSize)
-	}
-
-	p := resourceParser{
+	return parseResourceTree(resourceParser{
 		file:    f,
 		data:    data,
 		rootRVA: dir.VirtualAddress,
 		dirSize: dir.Size,
+	})
+}
+
+// parseResourceTree walks p's root, reading through p.spanFn when set,
+// otherwise through p.data.
+func parseResourceTree(p resourceParser) (*ResourceDirectory, error) {
+	if p.dirSize < resourceDirectoryHeaderSize {
+		return nil, fmt.Errorf("%w: resource directory size %d smaller than %d-byte header", ErrInvalidResource, p.dirSize, resourceDirectoryHeaderSize)
 	}
 	var out ResourceDirectory
 	if err := p.walkDir(0, 0, &out); err != nil {
@@ -202,6 +206,7 @@ func (f *File) ResourcePayload(data []byte, record ResourceRecord) ([]byte, erro
 type resourceParser struct {
 	file        *File
 	data        []byte
+	spanFn      func(uint32) ([]byte, error)
 	rootRVA     uint32
 	dirSize     uint32
 	nodes       int
@@ -222,7 +227,7 @@ func (p *resourceParser) spanAt(relOffset uint32, size uint64) ([]byte, error) {
 	if endRel > uint64(p.dirSize) {
 		return nil, fmt.Errorf("%w: resource offset %#x..%#x exceeds directory size %#x", ErrInvalidResource, relOffset, endRel, p.dirSize)
 	}
-	span, err := p.file.rvaSpan(p.data, p.rootRVA+relOffset)
+	span, err := rvaSpanOr(p.file, p.data, p.spanFn, p.rootRVA+relOffset)
 	if err != nil {
 		return nil, err
 	}
