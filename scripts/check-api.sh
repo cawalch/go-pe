@@ -35,9 +35,23 @@ normalize() {
   }'
 }
 
+actual=${TMPDIR:-/tmp}/go-pe-check-api.$$.out
+rendered=${TMPDIR:-/tmp}/go-pe-check-api.$$.doc
+trap 'rm -f "$actual" "$rendered"' EXIT HUP INT TERM
+
+# `go doc` heads a pipeline, so its exit status is lost, and a redirected write
+# truncates its target before it runs. Render to temp files so a failing or
+# empty `go doc` never leaves an empty golden file behind.
+render() {
+  go doc -all . > "$rendered" || return 1
+  normalize < "$rendered" > "$actual" || return 1
+  [ -s "$actual" ] || { printf '%s: go doc produced no output\n' "$0" >&2; return 1; }
+}
+
 if [ "$mode" = update ]; then
   mkdir -p api
-  go doc -all . | normalize > "$golden"
+  render || exit 1
+  mv "$actual" "$golden"
   printf 'wrote %s\n' "$golden"
   exit 0
 fi
@@ -47,9 +61,7 @@ if [ ! -f "$golden" ]; then
   exit 1
 fi
 
-actual=${TMPDIR:-/tmp}/go-pe-check-api.$$
-trap 'rm -f "$actual"' EXIT HUP INT TERM
-go doc -all . | normalize > "$actual"
+render || exit 1
 
 if cmp -s "$golden" "$actual"; then
   printf 'exported API matches %s\n' "$golden"

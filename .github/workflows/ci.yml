@@ -26,7 +26,7 @@ jobs:
           go-version: ${{ matrix.go }}
           cache: false # No external dependencies or go.sum.
       - name: Verify
-        run: ./scripts/verify.sh fmt vet test test386
+        run: ./scripts/verify.sh fmt vet test test386 build_windows
       # go fix's fixer set and go doc rendering are per release, so these two
       # gates run on stable only.
       - name: Modernization and API gates

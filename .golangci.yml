@@ -23,7 +23,7 @@ linters:
         stdlib:
           # go-pe ships with zero third-party dependencies (go.mod), so only the
           # standard library and this module's own packages may be imported.
-          listMode: strict
+          list-mode: strict
           allow:
             - $gostd
             - github.com/cawalch/go-pe

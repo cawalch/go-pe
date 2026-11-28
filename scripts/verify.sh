@@ -18,7 +18,9 @@ ALL_STEPS='fmt fix vet lint test test386 build_windows api exports_lint exports_
 # Step names match their function names, step_<name>, so the loop can name the
 # step that failed.
 step_fmt() {
-  unformatted=$(gofmt -l .)
+  # A step runs under `if ! fn`, which suspends set -e, so a gofmt parse error
+  # (exit 2, empty output) has to be turned into a failing step here.
+  unformatted=$(gofmt -l .) || return 1
   if [ -n "$unformatted" ]; then
     printf '%s\n' "$unformatted" >&2
     printf 'run: gofmt -w .\n' >&2
