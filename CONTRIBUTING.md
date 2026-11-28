@@ -42,36 +42,31 @@ go test -race -cover ./...
 go vet ./...
 ```
 
-For a parser or reader change, run the target for the parser you touched:
+For a parser or reader change, run the target for the parser you touched.
+`-list` shows the targets in a package, and `-fuzz` runs one target in one
+package, so name the package that holds the target:
 
 ```sh
-go test -run '^$' -fuzz '^FuzzImports$' -fuzztime=30s -parallel=2
-go test -run '^$' -fuzz '^FuzzNewFromReaderAt$' -fuzztime=30s -parallel=2
+go test -run '^$' -list '^Fuzz' ./detect
+go test -run '^$' -fuzz '^FuzzDetect$' -fuzztime=30s -parallel=2 ./detect
 ```
 
-Before review, run every target. CI runs this same discovery loop
-(`.github/workflows/ci.yml`, "Bounded fuzz smoke tests") with `-fuzztime=10s`,
-so the target list can't drift from the tree:
+Before review, run every target with the discovery script, which lists each
+package and target pair and stops when it finds none or when a target doesn't
+run:
 
 ```sh
-pkgs=$(go list ./...) || exit 1
-raw=""
-while read -r pkg; do
-  out=$(go test -run '^$' -list '^Fuzz' "$pkg") || { echo "$out" >&2; exit 1; }
-  found=$(printf '%s\n' "$out" | awk -v pkg="$pkg" '/^Fuzz/{print pkg " " $1}')
-  [ -n "$found" ] && raw="${raw}${found}"$'\n'
-done <<< "$pkgs"
-targets=$(printf '%s' "$raw" | sort -u)
-while read -r pkg target; do
-  go test -run '^$' -fuzz "^${target}$" -fuzztime=30s -parallel=2 -count=1 "$pkg"
-done <<< "$targets"
+./.github/scripts/fuzz-smoke.sh 30s
 ```
+
+CI runs the same script with `10s` (`.github/workflows/ci.yml`, "Bounded fuzz
+smoke tests"), so the target list can't drift from the tree.
 
 New and updated targets mutate a valid fixture and assert no panic, a zero
 result on error, and an error class covered by the documented `errors.Is`
-sentinels (`docs/parsing.md`). They may also assert one documented invariant of
-the parser under test, such as a `Max…` bound or a decoded field that must agree
-with the input; they must not add parsing behavior.
+sentinels (`docs/parsing.md`). They may also assert documented invariants of the
+parser under test, such as a `Max…` bound, an internal limit, or a decoded field
+that must agree with the input. Targets must not add parsing behavior.
 
 The tests compare PE32 and PE32+ headers, sections, and ordinary named imports
 with `debug/pe`. The import comparison uses synthetic files and PE fixtures in

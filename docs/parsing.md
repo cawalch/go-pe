@@ -248,7 +248,8 @@ Use `File.Debug` with the original bytes passed to `New` to read bounded
 - Enforces `MaxDebugEntries` (256), `MaxDebugPayloadBytes` (64 KiB per CodeView
   payload), `MaxCodeViewPathBytes` (4,096 bytes including NUL), and
   `MaxDebugTotalBytes` (1 MiB cumulative CodeView payload bytes).
-- On error, use `errors.Is` with `ErrInvalidDebug` or `ErrDebugLimit`.
+- On error, use `errors.Is` with `ErrInvalidDebug`, `ErrDebugLimit`, or the
+  shared errors listed in "Handle malformed input".
 
 ### Verify Authenticode integrity and timestamps offline
 
