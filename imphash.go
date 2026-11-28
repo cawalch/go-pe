@@ -25,17 +25,7 @@ var ErrNoImports = errors.New("image has no standard imports")
 func Imphash(libraries []ImportLibrary) (string, bool) {
 	b := newImphashBuilder()
 	for i := range libraries {
-		lib := &libraries[i]
-		dll := imphashCString(lib.DLL)
-		libName := imphashLibraryName(dll)
-		for j := range lib.Symbols {
-			sym := &lib.Symbols[j]
-			funcName := imphashCString(sym.Name)
-			if sym.ByOrdinal {
-				funcName = imphashOrdinalName(dll, sym.Ordinal)
-			}
-			b.add(libName, funcName)
-		}
+		b.addLibrary(imphashCString(libraries[i].DLL), libraries[i].Symbols)
 	}
 	if b.first {
 		return "", false
@@ -67,6 +57,20 @@ type imphashBuilder struct {
 
 func newImphashBuilder() *imphashBuilder {
 	return &imphashBuilder{digest: md5.New(), first: true} // #nosec G401 -- Standard PE imphash compatibility requires MD5.
+}
+
+// addLibrary hashes one library's NUL-cut DLL name and symbols with the
+// ordinal alias and extension stripping shared with DelayAwareImphash.
+func (b *imphashBuilder) addLibrary(dll string, symbols []ImportSymbol) {
+	libName := imphashLibraryName(dll)
+	for i := range symbols {
+		sym := &symbols[i]
+		funcName := imphashCString(sym.Name)
+		if sym.ByOrdinal {
+			funcName = imphashOrdinalName(dll, sym.Ordinal)
+		}
+		b.add(libName, funcName)
+	}
 }
 
 func (b *imphashBuilder) add(library, function string) {
