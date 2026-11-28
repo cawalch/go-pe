@@ -55,9 +55,10 @@
 // Use [ShannonEntropy], [File.SectionEntropy], and [File.OverlayEntropy] for
 // zero-allocation entropy measurement, and package detect for higher-level
 // heuristic anomaly checks.
-// Use [File.Debug] to read bounded IMAGE_DEBUG_DIRECTORY entries in file order
-// and decode CodeView RSDS/NB10 records (GUID/signature, age, and raw PDB path
-// bytes) while retaining non-CodeView entries as metadata.
+// Use [File.Debug] to read bounded IMAGE_DEBUG_DIRECTORY entries in file order,
+// decode CodeView RSDS/NB10 records (GUID/signature, age, and raw PDB path
+// bytes), and decode extended DLL characteristics payloads into
+// [DebugEntry.ExDllCharacteristics], while retaining other entries as metadata.
 //
 // [File.RVAToOffset] and [File.OffsetToRVA] convert between relative virtual
 // addresses and offsets within the original input. These methods don't emulate

@@ -140,7 +140,7 @@ for individual types and methods.
 | Decode Rich headers | `File.RichHeader`, `RichHeader.MD5`† | [Rich headers](docs/parsing.md#decode-rich-headers) |
 | Read TLS, CLR (.NET), and exception directories | `File.TLS`†, `File.CLR`†, `File.Exceptions`† | [Parsing guide](docs/parsing.md#additional-directories-and-entropy) |
 | Measure section and overlay entropy | `ShannonEntropy`†, `File.SectionEntropy`†, `File.OverlayEntropy`† | [Parsing guide](docs/parsing.md#additional-directories-and-entropy) |
-| Read debug records | `File.Debug` | [Debug records](docs/parsing.md#read-debug-directories-and-codeview-records) |
+| Read debug records and extended DLL characteristics | `File.Debug` | [Debug records](docs/parsing.md#read-debug-directories-and-codeview-records) |
 | Read attribute certificates | `File.Certificates`, `File.CertificatePayload` | [Certificates](docs/parsing.md#read-attribute-certificates) |
 | Parse Authenticode signatures | `File.AuthenticodeSignatures`, `ParseAuthenticodeSignatures` | [API reference](https://pkg.go.dev/github.com/cawalch/go-pe#File.AuthenticodeSignatures) |
 | Compute Authenticode digests | `File.AuthenticodeDigest`, `File.AuthenticodeDigests`, `File.AuthenticodeDigestRanges` | [Image digests](docs/parsing.md#calculate-authenticode-image-digests) |

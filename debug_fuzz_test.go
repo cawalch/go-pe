@@ -15,10 +15,14 @@ func FuzzDebug(f *testing.F) {
 		{Type: pe.DebugTypeCodeView, Payload: testfixture.EncodeCodeViewRSDS([16]byte{1, 2, 3, 4}, 1, []byte("app.pdb"), true)},
 		{Type: pe.DebugTypeCodeView, Payload: testfixture.EncodeCodeViewNB10(0, 0x11223344, 2, []byte("legacy.pdb"), true)},
 		{Type: pe.DebugTypeRepro},
+		{Type: pe.DebugTypeExDLLCharacteristics, Payload: testfixture.EncodeExDLLCharacteristics(0x0001, nil)},
+		{Type: pe.DebugTypeExDLLCharacteristics, SizeOfData: 3, KeepSize: true, Payload: []byte{1, 2, 3}},
 	}))
 	f.Add(testfixture.DebugPE(true, []testfixture.DebugEntrySpec{
 		{Type: pe.DebugTypeCodeView, Overlay: true, RawOnly: true, Payload: testfixture.EncodeCodeViewRSDS([16]byte{9}, 3, []byte{0xff, '.', 'p', 'd', 'b'}, true)},
 		{Type: pe.DebugTypeCodeView, RVAOnly: true, Payload: testfixture.EncodeCodeViewRSDS([16]byte{8}, 4, nil, true)},
+		{Type: pe.DebugTypeExDLLCharacteristics, Overlay: true, RawOnly: true, Payload: testfixture.EncodeExDLLCharacteristics(0x80, []byte{0xff, 0xee, 0xdd, 0xcc})},
+		{Type: pe.DebugTypeExDLLCharacteristics, RVAOnly: true, Payload: testfixture.EncodeExDLLCharacteristics(0x41, nil)},
 	}))
 
 	f.Fuzz(func(t *testing.T, data []byte) {
@@ -38,6 +42,11 @@ func FuzzDebug(f *testing.F) {
 		}
 		var totalPayload uint64
 		for i, e := range entries {
+			if e.HasExDllCharacteristics {
+				if e.Type != pe.DebugTypeExDLLCharacteristics || e.SizeOfData < 4 {
+					t.Fatalf("entry %d decoded ExDllCharacteristics %#x for type %d size %d", i, e.ExDllCharacteristics, e.Type, e.SizeOfData)
+				}
+			}
 			if e.CodeView == nil {
 				continue
 			}

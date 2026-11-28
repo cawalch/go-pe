@@ -54,6 +54,16 @@ func EncodeCodeViewNB10(offset, signature, age uint32, path []byte, includeNUL b
 	return out
 }
 
+// EncodeExDLLCharacteristics encodes an IMAGE_DEBUG_TYPE_EX_DLLCHARACTERISTICS
+// payload: value as a little-endian uint32 followed by the trailing bytes, which
+// the format leaves unspecified.
+func EncodeExDLLCharacteristics(value uint32, trailing []byte) []byte {
+	out := make([]byte, 4+len(trailing))
+	binary.LittleEndian.PutUint32(out[0:4], value)
+	copy(out[4:], trailing)
+	return out
+}
+
 // DebugPE builds a PE32 or PE32+ image containing a debug directory in a single
 // .rdata section and optional overlay bytes after the section.
 func DebugPE(is64 bool, specs []DebugEntrySpec) []byte {
