@@ -46,6 +46,7 @@ For a parser or reader change, run the target for the parser you touched:
 
 ```sh
 go test -run '^$' -fuzz '^FuzzImports$' -fuzztime=30s -parallel=2
+go test -run '^$' -fuzz '^FuzzNewFromReaderAt$' -fuzztime=30s -parallel=2
 ```
 
 Before review, run every target. CI runs this same discovery loop
@@ -62,9 +63,11 @@ while read -r pkg target; do
 done <<< "$targets"
 ```
 
-Each target mutates a valid fixture and asserts no panic and a zero result on
-error. New and updated targets also classify every parser error with the
-documented `errors.Is` sentinels (`docs/parsing.md`).
+New and updated targets mutate a valid fixture and assert no panic, a zero
+result on error, and an error class covered by the documented `errors.Is`
+sentinels (`docs/parsing.md`). They may also assert one documented invariant of
+the parser under test, such as a `Max…` bound or a decoded field that must agree
+with the input; they must not add parsing behavior.
 
 The tests compare PE32 and PE32+ headers, sections, and ordinary named imports
 with `debug/pe`. The import comparison uses synthetic files and PE fixtures in

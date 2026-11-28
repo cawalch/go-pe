@@ -65,7 +65,7 @@ func FuzzDetect(f *testing.F) {
 			return
 		}
 
-		// Bool-only checks: errors must carry a zero result.
+		// Anomaly-struct checks: errors must carry a zero result.
 		for _, check := range []struct {
 			name string
 			call func() (any, error)
