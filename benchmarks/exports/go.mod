@@ -7,7 +7,7 @@ require (
 	github.com/Velocidex/go-pe v0.1.0
 	github.com/cawalch/go-pe v0.0.0
 	github.com/foxboron/go-uefi v0.0.0-20261004203234-c7f1f57bdc6e
-	github.com/saferwall/pe v1.6.5
+	github.com/saferwall/pe v1.6.7
 )
 
 require (
